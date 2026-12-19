@@ -127,3 +127,14 @@ func TestVisitAnalysis(t *testing.T) {
 		t.Fatal("retention")
 	}
 }
+
+func TestDeviceRevisionAfterResume(t *testing.T) {
+	u := User{Name: "alice", Devices: map[string]string{"a": "PC"}, Paused: map[string]bool{"a": true}}
+	paused := u.deviceRevision()
+	delete(u.Paused, "a")
+	resumed := u.deviceRevision()
+	u.Paused = nil // Empty Paused is omitted on disk.
+	if resumed == paused || resumed != u.deviceRevision() {
+		t.Fatal("device revision must change on resume and survive reload")
+	}
+}

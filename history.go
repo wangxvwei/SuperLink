@@ -143,6 +143,10 @@ func (u *User) sharing(now int64) string {
 }
 
 func (u *User) deviceRevision() string {
-	b, _ := json.Marshal([]any{u.Devices, u.Paused})
+	paused := u.Paused
+	if len(paused) == 0 {
+		paused = nil // Match omitempty after a reload.
+	}
+	b, _ := json.Marshal([]any{u.Devices, paused})
 	return identifier(u.syncID() + ":" + string(b))
 }
