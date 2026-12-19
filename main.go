@@ -39,6 +39,7 @@ type Plan struct {
 	TW, US, R, H, X, CDN bool
 }
 type User struct {
+	Protection     Protection
 	History        []Visit                        `json:",omitempty"`
 	Sharing        string                         `json:",omitempty"`
 	DeviceRevision string                         `json:",omitempty"`
@@ -68,6 +69,7 @@ type User struct {
 }
 type Notice struct{ ID, Text string }
 type DB struct {
+	Policy        Policy
 	Notice        Notice
 	VerifyEmail   bool
 	NoInvite      bool
@@ -79,6 +81,7 @@ type DB struct {
 	Edge          int
 }
 type Request struct {
+	Policy     *Policy
 	NoticeText *string
 	MailSettings
 	Actor                                 string
@@ -295,7 +298,7 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		me = ""
 	}
 	switch q.Action {
-	case "history", "setNotice", "clearDevices", "drop", "pauseDevice", "resumeDevice", "adminRename", "adminPassword", "inviteMode", "deleteUser", "default", "edit", "renew", "setInvite", "rotateInvite", "setEmail", "setRemark":
+	case "setPolicy", "exempt", "monitor", "secureReset", "history", "setNotice", "clearDevices", "drop", "pauseDevice", "resumeDevice", "adminRename", "adminPassword", "inviteMode", "deleteUser", "default", "edit", "renew", "setInvite", "rotateInvite", "setEmail", "setRemark":
 		if me != "admin" {
 			status := http.StatusBadRequest
 			if q.Action == "setInvite" || q.Action == "rotateInvite" || q.Action == "setEmail" || q.Action == "setRemark" {
@@ -377,6 +380,36 @@ func serve(w http.ResponseWriter, r *http.Request) {
 	var oldResetKey string
 	switch q.Action {
 	case "state", "logout", "register", "login":
+	case "setPolicy":
+		if q.Policy == nil || !q.Policy.valid() || q.Token != d.Policy.ID {
+			fail("设置无效或已变化，请刷新后重试")
+			return
+		}
+		d.Policy = *q.Policy
+		d.Policy.ID = key()[:16]
+		for _, v := range d.Users {
+			v.Protection.restart(time.Now().Unix())
+		}
+	case "exempt", "monitor", "secureReset":
+		v := d.Users[q.Name]
+		if v == nil || q.Name == "demo" || q.Token != v.deviceRevision() {
+			fail("账号状态已变化，请刷新后重试")
+			return
+		}
+		now := time.Now().Unix()
+		if q.Action == "secureReset" {
+			v.secureReset(now, "管理员重置")
+		} else {
+			g := &v.Protection
+			g.restart(now)
+			g.Exempt = q.Action == "exempt"
+			g.Review = false
+			if g.Exempt {
+				g.log(now, "管理员豁免", "")
+			} else {
+				g.log(now, "管理员恢复监测", "")
+			}
+		}
 	case "history":
 		v := d.Users[q.Name]
 		if v == nil || q.Name == "demo" {
@@ -410,14 +443,8 @@ func serve(w http.ResponseWriter, r *http.Request) {
 			fail("登记列表已变化，请刷新后重试")
 			return
 		}
-		v.Devices = map[string]string{}
-		v.Auto = nil
-		v.Bound = nil
-		v.Links = nil
-		v.PanelLinks = nil
-		v.Usage = nil
-		v.Fetch = nil
-		v.Paused = nil
+		v.clearDevices()
+		v.Protection.restart(time.Now().Unix())
 	case "adminRename", "adminPassword":
 		if !verifyPassword(w, "admin", d.Admin, q.Password, "当前密码不正确") {
 			return
@@ -693,7 +720,7 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		if u != nil {
 			plan := u.Plan
 			plan.Max = 0
-			users[me] = map[string]any{"Name": u.Name, "Email": u.Email, "Plan": plan, "Used": u.Used, "Until": u.Until, "Off": u.Off, "Sub": u.Sub, "Profile": identifier("profile:" + u.syncID())}
+			users[me] = map[string]any{"Name": u.Name, "Email": u.Email, "Plan": plan, "Used": u.Used, "Until": u.Until, "Off": u.Off, "Sub": u.Sub, "Profile": identifier("profile:" + u.syncID()), "ResetAt": u.Protection.ResetAt}
 		}
 		public := map[string]any{"NoInvite": d.NoInvite, "VerifyEmail": d.VerifyEmail, "Users": users}
 		if u != nil {
@@ -701,6 +728,7 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		}
 		responseDB = public
 	} else {
+		d.Policy = d.Policy.effective()
 		d.AdminName = adminName
 		d.Admin = ""
 		now := time.Now().Unix()
@@ -709,6 +737,7 @@ func serve(w http.ResponseWriter, r *http.Request) {
 			v.Sharing = v.sharing(now)
 			v.History = nil
 			v.DeviceRevision = v.deviceRevision()
+			v.Protection.expire(d.Policy, now)
 			if v.Links == nil {
 				v.Links = map[string][]string{}
 			}

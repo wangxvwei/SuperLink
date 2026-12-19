@@ -99,7 +99,7 @@ async function api(Action,data={}){
  if(state.me!==me){selected='demo';reg=false;tab=0}
  ;({smtp={},panels:sources={},cdnCount,db,me,mailReady,sender}=state)
  if(expired)return signedOut()
- draw();if(!['state','login','logout'].includes(Action))note(Action==='setNotice'?(db.Notice?.Text?'公告已发布':'公告已撤下'):Action==='clearDevices'?'已清空登记，等待面板同步':Action==='pauseDevice'?'已停用，等待面板同步下线':Action==='resumeDevice'?'已恢复，等待面板同步':Action==='drop'?'已移除，等待面板撤销凭据':Action==='rename'?'用户名已改为 '+me+'，下次请用新用户名登录':Action==='resetSub'?'链接已重置，请复制新链接并在各客户端替换旧地址':Action==='deleteUser'?'账号已删除':Action==='register'?'注册成功':'设置已保存')
+ draw();if(!['state','login','logout'].includes(Action))note(Action==='secureReset'?'链接已重置，等待面板撤销旧凭据':Action==='setNotice'?(db.Notice?.Text?'公告已发布':'公告已撤下'):Action==='clearDevices'?'已清空登记，等待面板同步':Action==='pauseDevice'?'已停用，等待面板同步下线':Action==='resumeDevice'?'已恢复，等待面板同步':Action==='drop'?'已移除，等待面板撤销凭据':Action==='rename'?'用户名已改为 '+me+'，下次请用新用户名登录':Action==='resetSub'?'链接已重置，请复制新链接并在各客户端替换旧地址':Action==='deleteUser'?'账号已删除':Action==='register'?'注册成功':'设置已保存')
  return true
  }catch(e){if(current())note('操作失败，请刷新重试');console.error(e)}}
 const copy=async t=>{try{await navigator.clipboard.writeText(t);note('已复制')}catch{prompt('请复制',t)}}
@@ -306,8 +306,8 @@ function draw(){
  if(me=='demo'){$('app').innerHTML='<section>原演示账户不下发真实节点。请退出后注册新账号。</section>';return}
  if(me!='admin'){user(db.Users[me]);return}
  let users=Object.values(db.Users).filter(x=>x.Name!='demo'),u=users.find(x=>x.Name==selected)||users[0];selected=u?.Name
- $('app').innerHTML=`<article><h1>订阅管理</h1><div class="flex">${[['注册用户',users.length],['已登记设备',users.reduce((s,v)=>s+count(v),0)],['已用流量',users.reduce((s,v)=>s+v.Used,0).toFixed(1)+' GB'],['落地线路',Object.values(sources).reduce((n,v)=>n+(v.Routes?.length||0),0)]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div></article><nav>${['用户与权限','注册默认值','线路与 CDN','VPS 管理','系统更新','公告管理'].map((v,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};draw()">${v}</button>`).join('')}<button class="push" onclick="api('state')">刷新</button></nav>`+
- (tab==0?`<div class="grid"><div><section><h2>用户列表</h2>${users.map(v=>`<div class="row userRow"><div><b>${esc(v.Name)}</b>　${badge(v)}<br><small>${emailStatus(v)} · ${routes(v.Plan).map(esc).join(' / ')} · ${+v.Used.toFixed(6)} / ${v.Plan.GB} GB · ${count(v)}/${v.Plan.Max} 台</small>${userActivity(v)}</div><button class="push ${v==u?'primary':''}" data-name="${esc(v.Name)}" onclick="selected=this.dataset.name;draw()">管理</button>${remarkEditor(v)}</div>`).join('')}</section>${u?devices(u):' '}</div>${u?editor(u.Plan,u):'<section>请在注册默认值中配置发件邮箱和注册方式。</section>'}</div>`:tab==1?registrationSettings():tab===5?noticeEditor():tab===4?updateSettings():tab===3?panelList():`<div id="poolRoot"><section>正在加载优选 IP 方案…</section></div>`)
+ $('app').innerHTML=`<article><h1>订阅管理</h1><div class="flex">${[['注册用户',users.length],['已登记设备',users.reduce((s,v)=>s+count(v),0)],['已用流量',users.reduce((s,v)=>s+v.Used,0).toFixed(1)+' GB'],['落地线路',Object.values(sources).reduce((n,v)=>n+(v.Routes?.length||0),0)]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div></article><nav>${['用户与权限','注册默认值','线路与 CDN','VPS 管理','系统更新','公告管理','共享保护'].map((v,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};draw()">${v}</button>`).join('')}<button class="push" onclick="api('state')">刷新</button></nav>`+
+ (tab==0?`<div class="grid"><div><section><h2>用户列表</h2>${users.map(v=>`<div class="row userRow"><div><b>${esc(v.Name)}</b>　${badge(v)}<br><small>${emailStatus(v)} · ${routes(v.Plan).map(esc).join(' / ')} · ${+v.Used.toFixed(6)} / ${v.Plan.GB} GB · ${count(v)}/${v.Plan.Max} 台</small>${userActivity(v)}</div><button class="push ${v==u?'primary':''}" data-name="${esc(v.Name)}" onclick="selected=this.dataset.name;draw()">管理</button>${remarkEditor(v)}</div>`).join('')}</section>${u?devices(u):' '}</div>${u?editor(u.Plan,u):'<section>请在注册默认值中配置发件邮箱和注册方式。</section>'}</div>`:tab==1?registrationSettings():tab===6?policyPage(users):tab===5?noticeEditor():tab===4?updateSettings():tab===3?panelList():`<div id="poolRoot"><section>正在加载优选 IP 方案…</section></div>`)
  if(tab===2)openPools()
 }
 function panelInfo(){
@@ -448,12 +448,13 @@ function deviceRow(u,t,n){
  <small>最近订阅：${activityTime(f?.At)}${f?.Client?' · '+esc(f.Client):''}</small>
  <small>面板采样：${activityTime(p.Sample)}</small>
  <details><summary>查看 IP</summary><small>订阅 IP：${esc(f?.IP||'暂无记录')}</small>
- <small>节点来源 IP：${p.IPs?.length?p.IPs.map(esc).join('、'):p.Status==='离线'?'无在线连接':'暂无可靠数据'}${p.Partial&&p.IPs?.length?'（部分数据）':''}</small></details>
+ <small>活跃线路 ${p.ActiveRoutes||0} 条 · 节点来源 IP：${p.IPs?.length?p.IPs.map(esc).join('、'):p.Status==='离线'?'无在线连接':'暂无可靠数据'}${p.Partial&&p.IPs?.length?'（部分数据）':''}</small></details>
  <div class="activityLine">${paused?control('恢复设备','resumeDevice'):control('强制下线','pauseDevice')}${control('撤销设备','drop')}</div></div>`
 }
 function devices(u){
  return `<section><h2>${esc(u.Name)} · 已登记设备　${count(u)} / ${u.Plan.Max}</h2>
- ${u.Sharing?`<p class="warn">疑似共享：${esc(u.Sharing)}。仅供核对，未限制使用。</p>`:''}
+ ${u.Sharing?`<p class="warn">疑似共享：${esc(u.Sharing)}。请结合处理记录核对。</p>`:''}
+ ${protectionPanel(u)}
  <details class="history" data-name="${esc(u.Name)}" ontoggle="readHistory(this)"><summary>近 7 天订阅访问历史</summary>
  <p>同一链接短时间内的重复请求合并显示，最多 512 条。版本或 IP 变化不会单独触发提醒。</p><div class="visits"></div></details>
  ${count(u)?'':'<p>暂无登记</p>'}${Object.entries(u.Devices||{}).map(([t,n])=>deviceRow(u,t,n)).join('')}
@@ -482,6 +483,49 @@ function announcement(u){
  const n=db.Notice
  if(!n?.Text||pref('superlink.read.'+u.Profile)===n.ID)return ''
  return `<section id="notice" class="notice"><div class="flex"><h2>公告</h2><button class="push" onclick="pref('superlink.read.'+db.Users[me].Profile,db.Notice.ID);$('notice').remove()">已读关闭</button></div><div class="noticeBody">${esc(n.Text)}</div></section>`
+}
+function policyPage(users){
+ const p=db.Policy
+ const fields=[['Days','统计天数',1,30],['Limit','触发次数',2,10],['GapHours','独立异常间隔（小时）',1,24],['MinIPs','持续活跃的最少公网 IP 数',3,10],['CooldownDays','重置冷却天数',1,90]]
+ return `<div class="grid"><section><h2>共享保护</h2>
+ <form onsubmit="event.preventDefault();savePolicy(this)">
+ <label>处理方式<select name="Mode">${[['off','关闭累计'],['observe','仅观察（推荐）'],['auto','达标自动重置']].map(([k,n])=>`<option value="${k}" ${k===p.Mode?'selected':''}>${n}</option>`).join('')}</select></label>
+ <div class="grid">${fields.map(([k,n,a,b])=>`<label>${n}<input required type="number" name="${k}" min="${a}" max="${b}" value="${p[k]}"><small>${a} 至 ${b}</small></label>`).join('')}</div>
+ <p>建议先观察 7 天。修改规则后从零累计，保留处理记录和冷却期。关闭累计后仍可查看原有的共享提示。</p>
+ <button class="primary">保存规则</button></form>
+ <h3>何时计入异常</h3>
+ <p>成功更新同一链接时，以下三项至少同时符合两项，且本次出现新的标识或客户端、系统切换。</p>
+ <ul><li>24 小时内出现不同的 HWID。</li><li>24 小时内切换客户端或系统至少 3 次。</li><li>同一凭据的近期公网 IP 数持续至少 10 分钟达到设定值。</li></ul>
+ <p>间隔从上一次异常信号算起。仅增加设备、升级软件或切换网络不计次。无法可靠识别完全相同的共享配置。</p>
+ <p>重置会更换个人链接并撤销全部旧节点凭据，所有客户端都要重新导入。面板离线时撤销会延迟。重置后转入人工复核，需恢复监测且冷却结束后才可再次自动重置。</p></section>
+ <section><h2>账号处理记录</h2>${users.sort((a,b)=>(b.Protection.Events?.at(-1)?.At||0)-(a.Protection.Events?.at(-1)?.At||0)).map(u=>`<div class="row"><b>${esc(u.Name)}</b><button class="push" data-name="${esc(u.Name)}" onclick="selected=this.dataset.name;tab=0;draw()">管理账号</button></div>${protectionPanel(u)}`).join('')||'暂无用户'}</section></div>`
+}
+function savePolicy(form){
+ const p=Object.fromEntries(new FormData(form))
+ for(const k in p)if(k!=='Mode')p[k]=Number(p[k])
+ if((p.Limit-1)*p.GapHours>=24*p.Days)return note('统计窗口过短，请增加天数或降低次数、间隔')
+ if(Object.keys(p).every(k=>p[k]===db.Policy[k]))return note('设置没有变化')
+ if(confirm((p.Mode==='auto'?'达标后本人也需重新导入全部客户端。':'')+'保存后所有账号将重新累计，确认保存？'))api('setPolicy',{Token:db.Policy.ID,Policy:p})
+}
+function protectionPanel(u){
+ const g=u.Protection,p=db.Policy,n=g.Hits?.length||0
+ const status=g.Exempt?'已豁免':g.Review?'待人工复核':p.Mode==='off'?'已关闭':p.Mode==='observe'?'仅观察':'自动重置'
+ const end=g.ResetAt+p.CooldownDays*86400
+ const btn=(a,t)=>`<button data-name="${esc(u.Name)}" onclick="protectUser(this,'${a}')">${t}</button>`
+ return `<div class="activityLine"><b>${status}</b><small>近 ${p.Days} 天 · ${n} / ${p.Limit} 次</small>${end>Date.now()/1000?`<small>冷却至 ${activityTime(end)}</small>`:''}</div>
+ <div class="activityLine">${g.Exempt||g.Review?btn('monitor','恢复监测'):''}${g.Exempt?'':btn('exempt','豁免此账号')}${btn('secureReset','重置链接及节点凭据')}</div>
+ ${g.Events?.length?`<details class="history"><summary>处理记录（${g.Events.length}）</summary>${[...g.Events].reverse().map(e=>`<div class="visit"><b>${esc(e.Action)}</b> · ${activityTime(e.At)}<br><small>${esc(e.Reason)}</small></div>`).join('')}</details>`:''}`
+}
+function protectUser(btn,action){
+ const u=db.Users[btn.dataset.name]
+ const message={monitor:'恢复按全局规则监测，从零累计，保留冷却期。',exempt:'停止累计，清空当前计数，保留历史。',secureReset:'全部旧链接将失效，旧节点凭据随面板同步撤销，所有客户端需重新导入。套餐、用量及到期时间不变。'}
+ if(confirm(u.Name+' · '+message[action]+'确认执行？'))api(action,{Name:u.Name,Token:u.DeviceRevision})
+}
+function resetMessage(u){
+ const k='superlink.reset.'+u.Profile
+ if(!u.ResetAt||pref(k)===String(u.ResetAt))return ''
+ return `<section class="notice"><h2>订阅链接已更新</h2><p>${activityTime(u.ResetAt)} 已重置订阅。请在每台设备上重新复制链接，替换客户端中的旧地址并更新订阅。套餐、用量和到期时间不变。</p>
+ <div class="flex"><button class="primary" onclick="copy($('personalURL').value)">复制新订阅链接</button><button onclick="pref('superlink.reset.'+db.Users[me].Profile,String(db.Users[me].ResetAt));this.closest('section').remove()">知道了</button></div></section>`
 }
 function noticeEditor(){
  const text=db.Notice?.Text||''
@@ -542,7 +586,7 @@ function toggleRename(){
  $('renameButton').setAttribute('aria-expanded',String(!box.hidden))
  if(box.hidden){$('renameForm').reset();$('renameButton').focus()}else $('newName').focus()
 }
-function user(u){let p=u.Plan;$('app').innerHTML=`${announcement(u)}<section id="renameBox" hidden>
+function user(u){let p=u.Plan;$('app').innerHTML=`${resetMessage(u)}${announcement(u)}<section id="renameBox" hidden>
  <h2>修改用户名</h2>
  <p>当前用户名为 ${esc(u.Name)}。修改后请用新用户名和原密码登录，订阅链接和流量保持不变。</p>
  <form id="renameForm" onsubmit="event.preventDefault();api('rename',Object.fromEntries(new FormData(this)))">

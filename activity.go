@@ -16,9 +16,10 @@ type FetchInfo struct {
 	IP     string `json:",omitempty"`
 }
 type Presence struct {
-	Status  string
-	IPs     []string `json:",omitempty"`
-	Partial bool     `json:",omitempty"`
+	ActiveRoutes int
+	Status       string
+	IPs          []string `json:",omitempty"`
+	Partial      bool     `json:",omitempty"`
 
 	Sample int64 `json:",omitempty"`
 }
@@ -69,7 +70,7 @@ func recordFetch(r *http.Request, u *User, token string) {
 		return
 	}
 	v := d.Users[u.Name]
-	if v == nil || v.syncID() != u.syncID() || v.Devices[token] == "" || v.Paused[token] {
+	if v == nil || v.syncID() != u.syncID() || v.Sub != u.Sub || v.Devices[token] == "" || v.Paused[token] {
 		return
 	}
 	if v.Fetch == nil {
@@ -77,10 +78,18 @@ func recordFetch(r *http.Request, u *User, token string) {
 	}
 	_, label := clientFingerprint(r.UserAgent())
 	f := FetchInfo{time.Now().Unix(), label, fetchIP(r)}
-	v.addVisit(visitFor(r, v, f.At))
-	v.Fetch[token] = f
+	visit := visitFor(r, v, f.At)
+	span := multiSource[token]
+	multi := span.start > v.Protection.Since && span.last-span.start >= 600 && f.At >= span.last && f.At-span.last <= 90 && span.policy == d.Policy.ID
+	reset := v.assess(d.Policy.effective(), visit, multi)
+	v.addVisit(visit)
+	if !reset {
+		v.Fetch[token] = f
+	}
 	if save(d) != nil {
 		log.Print("订阅更新时间保存失败")
+	} else if reset {
+		notify()
 	}
 }
 
@@ -156,6 +165,42 @@ func (p Panel) pollActivity() panelActivity {
 	return a
 }
 
+type sourceSpan struct {
+	start, last int64
+	policy      string
+}
+
+var multiSource = map[string]sourceSpan{}
+
+// Keep only continuous samples. Missing panel data breaks the streak.
+func sampleSources(d DB, now int64) {
+	p := d.Policy.effective()
+	next := map[string]sourceSpan{}
+	if p.Mode != "off" {
+		for _, u := range d.Users {
+			if u.Protection.Exempt || u.Name == "demo" || !u.active() {
+				continue
+			}
+			for t := range u.Devices {
+				if u.Paused[t] {
+					continue
+				}
+				a := u.presence(t, now)
+				if a.Partial || len(a.IPs) < p.MinIPs {
+					continue
+				}
+				span := multiSource[t]
+				if span.policy != p.ID || span.start <= u.Protection.Since || now < span.last || now-span.last > 90 {
+					span = sourceSpan{start: now, policy: p.ID}
+				}
+				span.last = now
+				next[t] = span
+			}
+		}
+	}
+	multiSource = next
+}
+
 func activityWorker() {
 	var cleanup time.Time
 	for {
@@ -178,6 +223,13 @@ func activityWorker() {
 			}
 			lock.Unlock()
 		}
+		lock.Lock()
+		if d, err := readDB(); err == nil {
+			sampleSources(d, time.Now().Unix())
+		} else {
+			multiSource = nil
+		}
+		lock.Unlock()
 		time.Sleep(30 * time.Second)
 	}
 }
@@ -203,6 +255,7 @@ func (u *User) presence(t string, now int64) Presence {
 				continue
 			}
 			online = true
+			v.ActiveRoutes++
 			hasSource := false
 			for _, s := range a.ips[email] {
 				if s.Timestamp >= now-sourceWindow {

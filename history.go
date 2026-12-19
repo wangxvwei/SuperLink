@@ -115,11 +115,7 @@ func (u *User) sharing(now int64) string {
 		if v.At < now-86400 {
 			continue
 		}
-		app := v.Client
-		switch app {
-		case "Clash Verge", "Mihomo", "FlClash":
-			app = "Clash"
-		}
+		app := v.family()
 		if app != "" && app != "客户端" {
 			if a.app != "" && a.app != app {
 				a.apps++
@@ -147,6 +143,6 @@ func (u *User) deviceRevision() string {
 	if len(paused) == 0 {
 		paused = nil // Match omitempty after a reload.
 	}
-	b, _ := json.Marshal([]any{u.Devices, paused})
+	b, _ := json.Marshal([]any{u.Devices, paused, u.Sub, u.Protection})
 	return identifier(u.syncID() + ":" + string(b))
 }
