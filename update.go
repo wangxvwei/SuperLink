@@ -27,21 +27,32 @@ var updateLock sync.Mutex
 var stable = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 
 const repo = "wangxvwei/SuperLink"
+const releases = "https://api.github.com/repos/" + repo + "/releases/"
 const asset = "superlink-linux-amd64"
 
 type release struct {
-	Tag    string                          `json:"tag_name"`
-	Assets []struct{ Name, Digest string } `json:"assets"`
+	Tag    string `json:"tag_name"`
+	Assets []struct {
+		ID           int64
+		Name, Digest string
+	} `json:"assets"`
 }
 
 func newer(tag, installed string) bool {
 	return stable.MatchString(tag) && stable.MatchString(installed) && version.Compare("go"+tag[1:], "go"+installed[1:]) > 0
 }
 
-func fetch(ctx context.Context, url string) (io.ReadCloser, error) {
+func fetch(ctx context.Context, id int64) (io.ReadCloser, error) {
+	url := releases + "latest"
+	if id > 0 {
+		url = fmt.Sprintf("%sassets/%d", releases, id)
+	}
 	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {
 		return nil, err
+	}
+	if id > 0 {
+		req.Header.Set("Accept", "application/octet-stream")
 	}
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -105,7 +116,7 @@ func updateAPI(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), timeout)
 	defer cancel()
 	var rel release
-	body, err := fetch(ctx, "https://api.github.com/repos/"+repo+"/releases/latest")
+	body, err := fetch(ctx, 0)
 	if err == nil {
 		err = json.NewDecoder(io.LimitReader(body, 1<<20)).Decode(&rel)
 		body.Close()
@@ -130,10 +141,10 @@ func updateAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, a := range rel.Assets {
-		if a.Name != asset || a.Digest == "" {
+		if a.ID <= 0 || a.Name != asset || a.Digest == "" {
 			continue
 		}
-		body, err = fetch(ctx, "https://github.com/"+repo+"/releases/download/"+rel.Tag+"/"+asset)
+		body, err = fetch(ctx, a.ID)
 		if err != nil {
 			break
 		}
