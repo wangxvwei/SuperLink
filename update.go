@@ -94,7 +94,15 @@ func updateAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer updateLock.Unlock()
-	ctx, cancel := context.WithTimeout(r.Context(), 24*time.Second)
+	timeout := 24 * time.Second
+	if r.URL.Path == "/api/v1/update/apply" {
+		timeout = 5 * time.Minute
+		if err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(timeout + 5*time.Second)); err != nil {
+			http.Error(w, "当前连接无法延长更新时限", 500)
+			return
+		}
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), timeout)
 	defer cancel()
 	var rel release
 	body, err := fetch(ctx, "https://api.github.com/repos/"+repo+"/releases/latest")
