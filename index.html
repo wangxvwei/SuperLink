@@ -1,0 +1,337 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SuperLink</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#172a46;font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif}header,main{width:min(1100px,93%);margin:auto}header,.row,nav,.flex{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{padding:22px 0}strong{font-size:22px;letter-spacing:-.6px}strong i{background:#285bea;color:white;display:inline-block;text-align:center;border-radius:11px;width:36px;margin-right:9px}.push{margin-left:auto}small,p,label{color:#596d88}small{font-size:13px}h1,h2,p{margin:0 0 13px}h1{font-size:27px}h2{font-size:18px}section,article{background:white;padding:24px;border-radius:19px;border:1px solid #e2e8f2;margin-bottom:18px;box-shadow:0 6px 18px #213b7405}article{color:white;background:radial-gradient(circle at 92% 135%,transparent 105px,#ffffff14 106px 145px,transparent 146px 180px,#ffffff0d 181px 228px,transparent 229px),linear-gradient(115deg,#122e63,#315bcb);border:0;padding:28px}article small{color:#d4e4ff}article b{font-size:32px;display:block}article .flex{gap:9%;row-gap:12px}button,input,select{font:inherit;padding:9px 15px;border:1px solid #d8e1f0;border-radius:10px;background:#fff;color:inherit;max-width:100%}button{cursor:pointer;font-weight:600;color:#254984}button:hover{background:#edf3ff}.primary,nav .on{background:#285bea;color:white;border-color:#285bea}.primary:hover{background:#184acb}input:not([type=checkbox]){display:block;width:100%;margin:5px 0 14px}input[type=checkbox]{accent-color:#285bea;width:17px;height:17px;vertical-align:middle}label{display:block;font-size:14px}.row{border-top:1px solid #ecf0f6;padding:15px 0}.row:last-child{padding-bottom:0}.grid{display:grid;grid-template-columns:1.25fr 1fr;gap:18px}.grid>*{min-width:0}nav{margin-bottom:18px}nav button{border:0;background:transparent}span{display:inline-block;padding:3px 10px;font-size:13px;border-radius:7px;color:#145e55;background:#dff6f0}.warn{color:#945115;background:#fff0d9}form.login{max-width:420px;margin:7vh auto}form.login button{width:100%;margin-top:10px}.fields{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.meter{height:8px;background:#ffffff36;border-radius:5px;margin:13px 0}.meter div{height:100%;background:#65ead0;border-radius:5px}footer{padding:8px 0 35px;color:#647790;font-size:13px}#msg{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#172a46;color:white;border-radius:12px;padding:12px 20px;z-index:2}#msg:empty{display:none}a{color:#285bea}b,code{overflow-wrap:anywhere}button:disabled{opacity:.45;cursor:default}@media(max-width:760px){.subline>div{width:100%}.subline input{flex-basis:100%!important}.subline .primary{flex:1}.grid{display:block}section,article{padding:17px}article b{font-size:23px}.row{gap:8px}button,nav button{padding:8px 10px}nav{gap:4px}h1{font-size:23px}header{gap:6px}strong{font-size:18px}.fields input{padding:7px}#msg{width:90%}}
+#smtpForm select,#poolRoot textarea,#poolRoot label select{display:block;width:100%;margin:6px 0 12px;border:1px solid #d8e1f0;border-radius:10px;background:white;color:inherit;padding:9px;font:inherit;resize:vertical}
+#poolRoot textarea{font:14px/1.65 Consolas,monospace}#poolRoot .grid{align-items:start;grid-template-columns:1fr 1fr}
+#poolRoot .fields>*{min-width:0}#poolRoot h2{margin:0 0 8px}#poolRoot .flex{margin:6px 0 12px}
+#poolRoot code{background:#eff5ff;color:#224597;padding:6px 10px;border-radius:8px}
+#poolRoot table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}#poolRoot td,#poolRoot th{text-align:left;padding:9px;border-bottom:1px solid #e2e8f2}
+#poolRoot [hidden]{display:none}#poolRoot select{min-width:0}#poolRoot input[type=checkbox]{width:auto;margin:0}
+@media(max-width:580px){#poolRoot .fields{grid-template-columns:1fr 1fr}#poolRoot .fields label:first-child{grid-column:1/-1}#choosePool{flex-basis:100%!important}}
+#nameHint{display:block;margin-top:10px;padding:10px 12px;border-radius:9px;background:#edf3ff;color:#1c459b;font-size:14px}
+</style><header><strong><i>S</i>SuperLink</strong><span class="warn">__VERSION__</span><div id="account" class="push"></div></header><main><div id="app"></div><footer>SuperLink · 用量含上传与下载 · 客户端首次更新订阅时自动登记。</footer></main><div id="msg" role="status"></div>
+<script src="/cdn.js"></script>
+<script>
+const $=id=>document.getElementById(id),adminPage=location.pathname=='/admin'
+let smtp={},sources={},cdnCount,db={Users:{}},me='',mailReady,sender,tab=0,selected='demo',reg=false,timer,panelSyncRun=0,apiRun=0
+function note(s){$('msg').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('msg').textContent='',3600)}
+function signedOut(){
+ ++apiRun
+ me='';sources={};smtp={};sender='';selected='demo';reg=false;tab=0
+ db={NoInvite:db.NoInvite,VerifyEmail:db.VerifyEmail,Users:{}}
+ draw();note('登录已失效，请重新登录')
+}
+async function responseError(r,current=()=>true){
+ const message=await r.text()
+ if(!current())return
+ if(r.status===401||(r.status===400||r.status===403)&&(message.includes('登录已失效')||message.includes('请重新登录'))){
+  signedOut()
+  return
+ }
+ if(me==='admin'&&message.trim()==='需要管理员权限'||r.status===409&&message.includes('登录账号已切换')){
+  if(!await api('state'))return
+ }
+ note(message)
+}
+async function api(Action,data={}){
+ const run=++apiRun,current=()=>run===apiRun
+ try{const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({Action,Actor:Action==='state'?undefined:me,...data})})
+ if(!current())return
+ if(!r.ok){
+  if(Action==='logout'&&r.status===400)return signedOut()
+  return responseError(r,current)
+ }
+ const state=await r.json()
+ if(!current())return
+ const expired=Action==='state'&&me&&!state.me
+ if(state.me!==me){selected='demo';reg=false;tab=0}
+ ;({smtp={},panels:sources={},cdnCount,db,me,mailReady,sender}=state)
+ if(expired)return signedOut()
+ draw();if(!['state','login','logout'].includes(Action))note(Action==='rename'?'用户名已改为 '+me+'，下次请用新用户名登录':Action==='resetSub'?'链接已重置，请复制新链接并在各客户端替换旧地址':Action==='deleteUser'?'账号已删除':Action==='register'?'注册成功':'设置已保存')
+ return true
+ }catch(e){if(current())note('操作失败，请刷新重试');console.error(e)}}
+const copy=async t=>{try{await navigator.clipboard.writeText(t);note('已复制')}catch{prompt('请复制',t)}}
+const moreRoutes=p=>p.Extra?p.Extra.split(','):[]
+const routes=p=>[p.TW?'192 → 台湾':'',p.US?'192 → 加州':'',...moreRoutes(p).map(s=>s.replace(/-([^-]+)$/,' → $1'))].filter(Boolean)
+const routeProtocols=(p,r)=>{const v=Object.values(sources).find(s=>r.startsWith(s.Name+' → '));return v?protocols({R:p.R&&v.R,H:p.H&&v.H,X:p.X&&v.X,CDN:p.CDN&&p.X&&v.X&&v.CDN}):[]}
+const protocols=p=>[p.R?'Reality':'',p.H?'HY2':'',p.X?'XHTTP 原始域名':'',...(p.CDN?Array.from({length:cdnCount},(_,i)=>'CDN '+(i+1)):[])].filter(Boolean)
+const status=u=>u.Off?'已停用':u.Until*1000<=Date.now()?'已到期':u.Used>=u.Plan.GB?'已超额':'正常'
+const badge=u=>`<span class="${status(u)=='正常'?'':'warn'}">${status(u)}</span>`
+const count = u => Object.keys(u.Devices || {}).length
+const emailStatus=u=>u.Email?'已绑定邮箱':'未绑定邮箱'
+const date=u=>new Date(u.Until*1000).toLocaleDateString('zh-CN')
+async function mailRequest(button, data){
+ const old=button.textContent
+ button.disabled=true
+ button.textContent='发送中…'
+ try{
+  const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+  if(!r.ok)return responseError(r)
+  if(data.Action==='mailbox'){
+   if(await api('state')&&me==='admin')note('发件配置已保存，请查收测试邮件')
+   return
+  }
+  note(data.Action==='sendResetCode'?'如果该邮箱已绑定账号，请查收重置验证码，5 分钟内有效':'验证码已发送，5 分钟内有效')
+  const end=Date.now()+60000
+  function tick(){
+   if(!button.isConnected)return
+   const left=Math.ceil((end-Date.now())/1000)
+   button.disabled=left>0
+   button.textContent=left>0?left+' 秒后重发':'重新发送'
+   if(left>0)setTimeout(tick,1000)
+  }
+  tick()
+ }catch{note('发送失败，请检查网络后重试')}
+ finally{if(button.textContent==='发送中…'){button.disabled=false;button.textContent=old}}
+}
+function sendCode(button){
+ const {Email,Invite}=button.form.elements
+ if(!Email.reportValidity() || (Invite&&!Invite.reportValidity()))return
+ mailRequest(button,{Action:'sendCode',Email:Email.value,Invite:Invite?.value})
+}
+function emailFields(){
+ const invite=db.NoInvite?'':'<label>邀请码<input name="Invite" required autocomplete="off"></label>'
+ if(!db.VerifyEmail)return invite
+ return `${invite}
+ <label>邮箱<input type="email" name="Email" autocomplete="email" placeholder="用于接收验证码" required maxlength="254"></label>
+ <label for="otp">邮箱验证码</label>
+ <div class="flex"><input id="otp" name="Code" style="flex:1;min-width:110px;margin:0" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code" placeholder="6 位数字"><button type="button" style="width:auto;margin:0" onclick="sendCode(this)" ${mailReady?'':'disabled'}>获取验证码</button></div>
+ <small>${mailReady?'验证码 5 分钟内有效。未收到请检查垃圾邮件。':'发件邮箱尚未配置，暂时无法注册。'}</small>`
+}
+function passwordForm(reset){
+ const allowed=!reset||mailReady
+ return `<form class="login" onsubmit="event.preventDefault();savePassword(this,${reset})"><section>
+ <h1>${reset?'忘记密码':'修改密码'}</h1>
+ ${reset?`<p>请输入账号当前绑定的邮箱。尚未绑定或无法收信时，请联系管理员。</p>
+ <label>绑定邮箱<input name="Email" type="email" required autocomplete="email" maxlength="254" placeholder="填写当前绑定的邮箱"></label>
+ <label for="resetOtp">邮箱验证码</label>
+ <div class="flex"><input id="resetOtp" name="Code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" style="flex:1;min-width:100px;margin:0" placeholder="6 位数字"><button type="button" style="width:auto;margin:0" onclick="const e=this.form.elements.Email;if(e.reportValidity())mailRequest(this,{Action:'sendResetCode',Email:e.value})" ${allowed?'':'disabled'}>获取验证码</button></div>
+ <small>${allowed?'验证码 5 分钟内有效。':'发信服务尚未配置，请联系管理员。'}</small>`:
+ `<label>当前密码<input type="password" autocomplete="current-password" name="Password" required></label>`}
+ <label>新密码<input type="password" name="NewPassword" autocomplete="new-password" required placeholder="请输入新密码"></label>
+ <small>字符可自由组合，建议至少 12 位，最长 72 字节。</small>
+ <label>确认新密码<input type="password" name="Confirm" autocomplete="new-password" required placeholder="再输入一次新密码"></label>
+ <p>保存后所有网页登录都会失效，订阅链接和已登记设备保持不变。</p>
+ <button class="primary" type="submit" ${allowed?'':'disabled'}>${reset?'重置密码':'保存新密码'}</button>
+ <button type="button" onclick="draw()">${reset?'返回登录':'取消'}</button></section></form>`
+}
+function openPassword(reset){
+ if(!reset)$('account').innerHTML=''
+ $('app').innerHTML=passwordForm(reset)
+ $('app').querySelector('input').focus()
+}
+async function savePassword(form,reset){
+ const data=Object.fromEntries(new FormData(form))
+ if(data.NewPassword!==data.Confirm)return note('两次输入的新密码不一致')
+ delete data.Confirm
+ const button=form.querySelector('[type=submit]')
+ button.disabled=true
+ try{
+  const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,Actor:me,Action:reset?'resetPassword':'changePassword'})})
+  if(!r.ok)return responseError(r)
+  me='';reg=false;db.Users={};draw()
+  note('密码已更新，请使用新密码登录')
+ }catch{note('未能确认保存结果，请刷新页面后重试')}finally{button.disabled=false}
+}
+function registrationLabel(){
+ return [db.NoInvite?'':'邀请码',db.VerifyEmail?'邮箱验证':''].filter(Boolean).join(' + ')||'开放注册'
+}
+function saveRegistration(){
+ const NoInvite=!$('needInvite').checked, VerifyEmail=$('needEmail').checked
+ if(NoInvite&&!VerifyEmail&&!confirm('任何人都能直接注册并使用默认线路，确认开放注册？'))return
+ api('inviteMode',{NoInvite,VerifyEmail})
+}
+function deleteUser(name){
+ const Token=prompt('删除后此账号无法登录，订阅链接将失效，节点将在下次同步时停用。请输入用户名 '+name+' 确认删除。')
+ if(Token===null)return
+ if(Token!==name)return note('用户名不匹配，未删除')
+ api('deleteUser',{Name:name,Token})
+}
+function smtpFields(provider){
+ const current=provider===smtp.Provider
+ const custom=provider==='custom',gmail=provider==='gmail'
+ return `${custom?`<label>SMTP 服务器<input name="Host" required value="${current?esc(smtp.Host):''}" placeholder="smtp.example.com"></label>
+ <div class="flex"><label style="flex:1">端口<input name="Port" type="number" min="1" max="65535" required value="${current?smtp.Port:465}"></label><label style="flex:2">加密方式<select name="Security" onchange="this.form.elements.Port.value=this.value==='tls'?465:587"><option value="tls">SSL/TLS</option><option value="starttls" ${current&&smtp.Security==='starttls'?'selected':''}>STARTTLS</option></select></label></div>`:
+ `<small>${gmail?'smtp.gmail.com · 587 STARTTLS · 备用 465 SSL/TLS':'smtp.qq.com · 465 · SSL/TLS'}</small>`}
+ <label>发件邮箱<input type="email" name="Email" required value="${current?esc(sender||''):''}" placeholder="${custom?'name@example.com':gmail?'name@gmail.com':'123456@qq.com'}" autocomplete="off"></label>
+ ${custom?`<label>SMTP 用户名<input name="Username" value="${current?esc(smtp.Username):''}" placeholder="留空使用发件邮箱" autocomplete="off"></label>`:''}
+ <label>${custom?'SMTP 密码或授权码':gmail?'Google 应用专用密码':'SMTP 授权码'}<input type="password" name="Auth" autocomplete="new-password" required placeholder="${custom?'请输入服务商提供的凭据':gmail?'16 位应用专用密码，可含分组空格':'请输入 16 位授权码'}"></label>
+ <p>${custom?'支持 PLAIN 和 LOGIN 认证。':gmail?'先开启 Google 两步验证，再<a target="_blank" rel="noopener noreferrer" href="https://myaccount.google.com/apppasswords">生成应用专用密码</a>。请勿填写 Google 登录密码。':'请在 QQ 邮箱设置中开启 IMAP/SMTP 服务并生成授权码。'}</p>`
+}
+function smtpForm(){
+ const provider=smtp.Provider||'qq'
+ return `<section><h2>SMTP 发信　<span class="${mailReady?'':'warn'}">${mailReady?'已配置':'待配置'}</span></h2>
+ <form id="smtpForm" onsubmit="event.preventDefault();const data=Object.fromEntries(new FormData(this));mailRequest(this.querySelector('button'),{Action:'mailbox',...data,Port:Number(data.Port||0)})">
+ <label>发信服务<select name="Provider" onchange="$('smtpFields').innerHTML=smtpFields(this.value)">${[['qq','QQ 邮箱'],['gmail','Gmail'],['custom','自定义 SMTP']].map(([k,v])=>`<option value="${k}" ${k===provider?'selected':''}>${v}</option>`).join('')}</select></label>
+ <div id="smtpFields">${smtpFields(provider)}</div>
+ <p>测试邮件会发给发件邮箱。发送成功后才替换原配置，注册方式保持不变。</p>
+ <button class="primary">测试并保存</button></form></section>`
+}
+async function checkUpdate(btn){
+ btn.disabled=true
+ async function request(action,payload={}){
+  const res=await fetch('/api/v1/update/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+  if(!res.ok)throw Error(await res.text())
+  return res
+ }
+ try{
+  note('正在检查 GitHub 正式版…')
+  const v=await (await request('check')).json()
+  if(!v.available)return note('当前已是最新稳定版 '+v.current)
+  if(!confirm('将 SuperLink 从 '+v.current+' 更新至 '+v.latest+'，服务会短暂重启。确定继续？'))return
+  note('正在下载并验证更新包…')
+  note(await (await request('apply',{Tag:v.latest})).text())
+  setTimeout(()=>location.reload(),6000)
+ }catch(e){note(e.message)}finally{btn.disabled=false}
+}
+function inviteSettings(){
+ return `<label>当前邀请码<input id="adminInvite" type="password" readonly autocomplete="off" value="${esc(db.Invite)}"></label>
+ <div class="flex"><button type="button" onclick="const field=$('adminInvite');field.type=field.type==='password'?'text':'password';this.textContent=field.type==='password'?'显示邀请码':'隐藏邀请码'">显示邀请码</button>
+ <button type="button" onclick="copy(db.Invite)">复制邀请码</button>
+ <button type="button" onclick="if(confirm('重新生成后，原邀请码立即失效。确定继续？'))api('rotateInvite')">重新生成邀请码</button></div>`
+}
+function registrationSettings(){
+ return `<div><section><h2>注册方式</h2>
+ <label><input type="checkbox" id="needInvite" ${db.NoInvite?'':'checked'}> 注册需要邀请码</label>
+ <label><input type="checkbox" id="needEmail" ${db.VerifyEmail?'checked':''} ${!mailReady&&!db.VerifyEmail?'disabled':''}> 注册需要邮箱验证码</label>
+ <p>当前生效　${registrationLabel()}。仅影响新账号。${mailReady?'':'配置发件邮箱后可开启邮箱验证。'}</p>
+ <button class="primary" onclick="saveRegistration()">保存注册方式</button>
+ ${db.NoInvite?'':inviteSettings()} <button onclick="copy(location.origin+'/')">复制用户入口</button> <button type="button" onclick="checkUpdate(this)">检查更新</button></section>
+ ${smtpForm()}</div>`
+}
+
+function draw(){
+ ++panelSyncRun
+ document.querySelector('footer').innerText=me?'双向流量合计，刷新查看。客户端首次更新订阅时自动登记。':'SuperLink · '+registrationLabel()
+ $('account').innerHTML=me?`${esc(me)}　${me!=='admin'&&me!=='demo'?'<button onclick="toggleRename()" aria-controls="renameBox" aria-expanded="false" id="renameButton">修改用户名</button> <button onclick="openPassword(false)">修改密码</button> ':''}<button onclick="api('logout')">退出</button>`:`<a href="${adminPage?'/':'/admin'}">${adminPage?'用户登录':'管理入口'}</a>`
+ if(!me){$('app').innerHTML=`<form class="login" onsubmit="event.preventDefault();api(reg?'register':'login',Object.fromEntries(new FormData(this)))"><section><h1>${reg?'创建账号':adminPage?'管理后台':'用户中心'}</h1><p>${reg?'注册后自动分配默认线路':'登录以管理你的订阅和线路'}</p><label>账号<input name="Name" required autocomplete="username" value="${adminPage?'admin':''}" ${reg?'pattern="[A-Za-z]{2,24}" title="请使用真实名字的拼音，仅限 2–24 个英文字母" placeholder="例如 zhangsan" aria-describedby="nameHint" autocapitalize="none" spellcheck="false"':''}></label>${reg?'<small id="nameHint">请使用真实名字的拼音，仅限 2–24 个英文字母。</small>':''}<label>密码<input type="password" required name="Password" placeholder="请输入密码" autocomplete="${reg?'new':'current'}-password"></label>${reg?'<small>数字、大小写字母和特殊字符可自由组合，无需混用。建议至少 12 位，最长 72 字节。</small>'+emailFields():''}<button class="primary">${reg?'注册并登录':'登录'}</button>${adminPage?'':`<button type="button" onclick="reg=!reg;draw()">${reg?'已有账号，返回登录':'注册账号'}</button>`}${!adminPage&&!reg?'<button type="button" onclick="openPassword(true)">忘记密码？</button><small id="nameHint"><b>新用户注册</b>　请使用真实名字的拼音，仅限 2–24 个英文字母。例如，张三填写 zhangsan。</small>':''}</section></form>`;return}
+ if(me=='demo'){$('app').innerHTML='<section>原演示账户不下发真实节点。请退出后注册新账号。</section>';return}
+ if(me!='admin'){user(db.Users[me]);return}
+ let users=Object.values(db.Users).filter(x=>x.Name!='demo'),u=users.find(x=>x.Name==selected)||users[0];selected=u?.Name
+ $('app').innerHTML=`<article><h1>订阅管理</h1><div class="flex">${[['注册用户',users.length],['已登记设备',users.reduce((s,v)=>s+count(v),0)],['已用流量',users.reduce((s,v)=>s+v.Used,0).toFixed(1)+' GB'],['落地线路',Object.values(sources).reduce((n,v)=>n+(v.Routes?.length||0),0)]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div></article><nav>${['用户与权限','注册默认值','线路与 CDN','VPS 管理'].map((v,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};draw()">${v}</button>`).join('')}<button class="push" onclick="api('state')">刷新</button></nav>`+
+ (tab==0?`<div class="grid"><div><section><h2>用户列表</h2>${users.map(v=>`<div class="row"><div><b>${esc(v.Name)}</b>　${badge(v)}<br><small>${emailStatus(v)} · ${routes(v.Plan).map(esc).join(' / ')} · ${+v.Used.toFixed(6)} / ${v.Plan.GB} GB · ${count(v)}/${v.Plan.Max} 台</small></div><button class="push ${v==u?'primary':''}" data-name="${esc(v.Name)}" onclick="selected=this.dataset.name;draw()">管理</button></div>`).join('')}</section>${u?devices(u,true):' '}</div>${u?editor(u.Plan,u):'<section>请在注册默认值中配置发件邮箱和注册方式。</section>'}</div>`:tab==1?`<div class="grid">${editor(db.Default)}${registrationSettings()}</div>`:tab===3?panelList():`<div id="poolRoot"><section>正在加载优选 IP 方案…</section></div>`)
+ if(tab===2)openPools()
+}
+function panelInfo(){
+const list=Object.values(sources)
+return `<h2>已接入的 VPS</h2>${list.map(v=>`<div class="row"><b>${esc(v.Name)}</b><small>${esc(v.Host)}</small><span class="push">${esc(v.Status)}</span></div><p>${(v.Routes||[]).map(esc).join('、')}<br>${['R','X','H'].map((k,i)=>v[k]?['Reality','XHTTP','HY2'][i]+' #'+v[k]+(v.Available?.[k]?'':'（不可用）'):'').filter(Boolean).join(' / ')}</p><small>最近同步　${v.Last?new Date(v.Last*1000).toLocaleString():'等待连接'}</small><div class="row"><button data-name="${esc(v.Name)}" onclick="syncPanel(this)">同步入站</button><small>在 3x-ui 开启新协议后点击，已授权设备更新订阅即可使用。</small></div>${panelEditor(v)}`).join('')}`
+}
+function inboundFields(v={}){
+ return `<div class="fields">${['R','X','H'].map((k,i)=>`<label>${['Reality','XHTTP','HY2'][i]}<input type="number" min="1" name="${k}" value="${v[k]||''}"></label>`).join('')}</div>`
+}
+function panelEditor(v){
+ return `<details><summary>编辑 Token / 入站编号</summary>
+ <form onsubmit="event.preventDefault();savePanel(this,true)">
+ <input type="hidden" name="Name" value="${esc(v.Name)}">
+ <label>API Token<input type="password" name="Token" autocomplete="new-password" placeholder="留空沿用原 Token"></label>
+ <small>入站编号留空时自动识别。</small>${inboundFields(v)}
+ <button class="primary">验证并保存</button></form></details>`
+}
+function panelList(){return `<div class="grid"><section id="panelInfo">${panelInfo()}</section><form onsubmit="event.preventDefault();savePanel(this)"><section><h2>添加 VPS</h2><p>使用 3x-ui 的 HTTPS API。请提供支持客户端管理的 Token，保存后不会回显。</p><label>名称<input name="Name" required maxlength="24" placeholder="例如 107"></label><label>VPS 公网 IP<input name="Host" required></label><label>面板根地址（含安全路径）<input name="URL" type="url" required placeholder="https://panel.example.com:端口/安全路径/"></label><label>API Token<input type="password" name="Token" required autocomplete="new-password"></label><details><summary>入站编号（留空自动识别）</summary>${inboundFields()}</details><p>新增服务器默认仅提供本机出口。验证成功后，在「用户与权限」或「注册默认值」中勾选线路。已有用户的权限保持不变。</p><button class="primary">验证并添加</button></section></form></div>`
+}
+async function syncPanel(button){
+ const name=button.dataset.name,run=++panelSyncRun
+ const current=()=>run===panelSyncRun&&me==='admin'&&tab===3
+ button.disabled=true;button.textContent='正在读取入站…'
+ try{
+  const r=await fetch('/panels?action=sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({Name:name})})
+  if(!current())return
+  if(!r.ok)return responseError(r,current)
+  const v=await r.json()
+  if(!current())return
+  sources[name]=v
+  $('panelInfo').innerHTML=panelInfo()
+  note(name+' 已读取入站，正在同步设备权限')
+  for(let i=0;i<10;i++){
+   await new Promise(resolve=>setTimeout(resolve,2000))
+   if(!current())return
+   const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"Action":"state"}'})
+   if(!current())return
+   if(!res.ok)return responseError(res,current)
+   const state=await res.json()
+   if(!current())return
+   if(state.me!=='admin')return api('state')
+   const next=state.panels?.[name]
+   if(!next)return note('未找到该 VPS 的同步状态，请刷新')
+   if(next.Status==='等待同步')continue
+   sources[name]=next
+   $('panelInfo').innerHTML=panelInfo()
+   return note(next.Status==='已连接'?name+' 同步完成，请在客户端更新订阅':next.Status)
+  }
+  if(current())note('后台仍在同步，请稍后点击刷新查看状态')
+ }catch{if(current())note('请求失败，请刷新核对同步结果')}finally{button.disabled=false;button.textContent='同步入站'}
+}
+async function savePanel(form,update=false){
+ const data=Object.fromEntries(new FormData(form))
+ for(const k of ['R','X','H'])data[k]=Number(data[k])
+ const b=form.querySelector('button'), label=b.textContent
+ b.disabled=true;b.textContent='正在验证…'
+ try{
+  const res=await fetch(update?'/panels?action=update':'/panels',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+  if(!res.ok)return responseError(res)
+  if(await api('state')&&me==='admin')note(update?'VPS 设置已保存，正在同步设备权限':'已添加 VPS，可在用户权限中分配线路')
+ }catch{note('连接失败，请刷新后核对列表')}finally{b.disabled=false;b.textContent=label}
+}
+function editor(p,u){
+ const check=(k,n)=>`<label><input type="checkbox" id="${k}" ${p[k]?'checked':''}> ${esc(n)}</label>`
+ const extras=moreRoutes(p),shown=new Set()
+ const route=(n,label)=>{
+  shown.add(n)
+  if(n==='192-台湾'&&!extras.includes(n))return check('TW',label)
+  if(n==='192-加州'&&!extras.includes(n))return check('US',label)
+  return `<label><input type="checkbox" name="panelRoute" value="${esc(n)}" ${extras.includes(n)?'checked':''}> ${esc(label)}</label>`
+ }
+ const panels=Object.values(sources).map(v=>{
+  const a=v.Available||{}
+  const enabled=[a.R?'Reality':'',a.H?'HY2':'',a.X?'XHTTP':''].filter(Boolean)
+  return `<div class="row"><b>${esc(v.Name)}</b>${(v.Routes||[]).map(n=>route(n,n.slice(v.Name.length+1))).join('')}<small>${enabled.join(' / ')||'暂无可用协议'}</small></div>`
+ }).join('')
+ const missing=[p.TW?'192-台湾':'',p.US?'192-加州':'',...extras].filter(n=>n&&!shown.has(n))
+ return `<section><h2>${u?esc(u.Name)+' 的权限':'新用户默认权限'}</h2><div class="fields">${['GB','Max','Days'].map((k,i)=>`<label>${['流量 GB','设备数','周期 / 天'][i]}<input id="${k}" type="number" min="1" max="${[9999,20,3650][i]}" required value="${p[k]}"></label>`).join('')}</div>${panels}${missing.length?`<div class="row"><span class="warn">线路不可用，可取消勾选</span>${missing.map(n=>route(n,n)).join('')}</div>`:''}<div class="row">${check('R','Reality')}${check('H','HY2')}${check('X','XHTTP')}${check('CDN','CDN')}</div>${u?`<label>实测用量 GB<input readonly id="used" type="number" min="0" value="${u.Used}"></label><label><input id="off" type="checkbox" ${u.Off?'checked':''}> 停用账户　·　${date(u)} 到期</label><p><small>周期修改在下次续期生效</small></p>${emailEditor(u)}`:''}<div class="flex"><button class="primary" onclick="savePlan()">保存设置</button>${u?`<button onclick="if(confirm('从今天起按已保存的周期续期，清零截至最后一次同步已入账的流量。尚未同步的流量将计入新周期。确定继续？'))api('renew',{Name:selected})">续期并清零</button><button type="button" style="color:#b42318" data-name="${esc(u.Name)}" onclick="deleteUser(this.dataset.name)">删除账号</button>`:''}</div></section>`}
+function emailEditor(u){
+ return `<form data-name="${esc(u.Name)}" onsubmit="event.preventDefault();api('setEmail',{Name:this.dataset.name,TargetEmail:this.elements.TargetEmail.value})">
+ <label>绑定邮箱<input name="TargetEmail" type="email" required maxlength="254" autocomplete="off" value="${esc(u.Email||'')}"></label>
+ <button type="submit">${u.Email?'更新邮箱':'补绑邮箱'}</button>
+ <button type="button" ${u.Email?'':'disabled'} onclick="if(confirm('清空后，该用户将无法通过邮件找回密码。确定继续？'))api('setEmail',{Name:this.form.dataset.name,TargetEmail:''})">清空邮箱</button></form>`
+}
+function savePlan(){
+ const p=(tab===0?db.Users[selected]?.Plan:db.Default)||db.Default
+ const fields=[...document.querySelectorAll('input[name=panelRoute]')]
+ const checked=new Set(fields.filter(e=>e.checked).map(e=>e.value))
+ const extra=[...moreRoutes(p).filter(n=>checked.has(n)),...checked]
+ const Plan={Extra:[...new Set(extra)].join(',')}
+ for(const k of ['GB','Max','Days']){
+  if(!$(k).reportValidity())return
+  Plan[k]=Number($(k).value)
+ }
+ for(const k of ['TW','US','R','H','X','CDN'])Plan[k]=$(k)?.checked??p[k]
+ api(tab?'default':'edit',{Plan,Name:selected,Off:$('off')?.checked??db.Users[selected]?.Off??false})
+}
+function devices(u,admin){return `<section><h2>${admin?esc(u.Name)+' · ':''}已登记设备　${count(u)} / ${u.Plan.Max}</h2><p>首次更新订阅时自动登记。未提供 HWID 时按客户端和系统识别，同类设备可能共用名额。</p>${count(u)?'':'<p>还没有设备拉取订阅。</p>'}${Object.entries(u.Devices||{}).map(([t,n])=>`<div class="row"><b>${esc(n)}</b><small>${u.Links&&t in u.Links?'已分配':'待同步或停用'} · ${u.LegacyUsage?"历史累计":"本期"} ${((u.Usage?.[t]||0)/1e6).toFixed(3)} MB · ${u.Bound?.[t]=='hwid'?'HWID':u.Bound?.[t]?'客户端识别':'旧链接'}</small><button class="push" data-name="${esc(u.Name)}" data-token="${esc(t)}" onclick="if(confirm('移除后旧节点将被撤销。持有个人订阅链接的设备下次更新时可重新登记。'))api('drop',{Name:this.dataset.name,Token:this.dataset.token})">移除</button></div>`).join('')}<div class="row"><button onclick="api('state')">更新设备与流量统计</button></div></section>`}
+async function resetSub(button){
+ if(!confirm('确定重置订阅链接？所有旧订阅地址将立即失效，请在每台设备上替换链接。\n\n已导入的节点仍可使用。如有陌生设备，请在重置后移除。'))return
+ button.disabled=true
+ try{await api('resetSub',{Token:db.Users[me].Sub})}finally{button.disabled=false}
+}
+function personal(u){
+const url=location.origin+'/s/'+u.Sub
+const items=[['auto','自动适配','根据客户端选择格式'],['v2rayn','v2rayN','Base64 节点列表'],['clash','Clash','Mihomo · YAML 配置']]
+return `<section><div class="flex"><h2 style="margin:0">个人订阅链接</h2>${me==='demo'?'':'<button class="push" onclick="resetSub(this)">重置订阅链接</button>'}</div><p>优先使用自动适配。三个链接共用流量和设备名额，请勿转发。重置会同时更换三个链接，保留已登记设备和流量记录。</p>${items.map(([key,name,desc])=>{
+const id=key==='auto'?'personalURL':'url-'+key
+return `<div class="row subline"><div style="min-width:168px"><b>${name}</b><small style="display:block">${desc}</small></div><input style="flex:1;min-width:130px;margin:0" type="password" aria-label="${name}订阅链接" autocomplete="off" readonly id="${id}" value="${esc(url+(key==='auto'?'':'?format='+key))}"><button onclick="const field=$('${id}');field.type=field.type=='text'?'password':'text';this.textContent=field.type=='text'?'隐藏':'显示'">显示</button><button class="primary" onclick="copy($('${id}').value)">复制${name}链接</button></div>`
+}).join('')}</section>`}
+
+function toggleRename(){
+ const box=$('renameBox')
+ box.hidden=!box.hidden
+ $('renameButton').setAttribute('aria-expanded',String(!box.hidden))
+ if(box.hidden){$('renameForm').reset();$('renameButton').focus()}else $('newName').focus()
+}
+function user(u){let p=u.Plan;$('app').innerHTML=`<section id="renameBox" hidden>
+ <h2>修改用户名</h2>
+ <p>当前用户名为 ${esc(u.Name)}。修改后请用新用户名和原密码登录，订阅链接、设备和流量保持不变。</p>
+ <form id="renameForm" onsubmit="event.preventDefault();api('rename',Object.fromEntries(new FormData(this)))">
+ <div class="grid"><label>新用户名<input id="newName" name="Name" required pattern="[A-Za-z]{2,24}" maxlength="24" title="请使用真实名字的拼音，仅限 2–24 个英文字母" placeholder="例如 zhangsan" autocomplete="off" autocapitalize="none" spellcheck="false"><small>请使用真实名字的拼音，仅限 2–24 个英文字母。</small></label>
+ <label>当前密码<input type="password" name="Password" required autocomplete="current-password" placeholder="输入当前密码确认身份"></label></div>
+ <div class="flex"><button class="primary">确认修改</button><button type="button" onclick="toggleRename()">取消</button></div></form></section><article><h1>我的订阅　${badge(u)}</h1><small>剩余流量</small><b>${Math.max(0,p.GB-u.Used).toFixed(1)} GB</b><div class="meter"><div style="width:${Math.min(100,u.Used/p.GB*100)}%"></div></div><small>已用 ${+u.Used.toFixed(6)} / ${p.GB} GB　·　${date(u)} 到期　·　${u.Email?'绑定邮箱 '+esc(u.Email):'未绑定邮箱，无法自助找回密码'}</small><br><small>流量额度按后台同步执行，多台设备同时使用时可能暂时超过总额度。</small></article>${personal(u)}<div class="grid"><section><h2>我的线路</h2>${routes(p).map(r=>routeProtocols(p,r).map(v=>`<div class="row"><b>${esc(r)}</b><span class="push">${v}</span></div>`).join('')||`<div class="row"><b>${esc(r)}</b><span class="push warn">暂不可用</span></div>`).join('')}</section>${devices(u,false)}</div>`}
+api('state')</script></html>
