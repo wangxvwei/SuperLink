@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/base64"
 	"gopkg.in/yaml.v3"
 	"mime"
@@ -162,5 +163,78 @@ func TestRegionName(t *testing.T) {
 	u.Plan.US = true
 	if subscriptionName(u) != "小王-台湾+加州" {
 		t.Fatal("multi")
+	}
+}
+
+func TestCopiedLinksAcrossClients(t *testing.T) {
+	for _, tc := range []struct {
+		first, next, format string
+		yaml                bool
+	}{
+		{"v2rayN/6.60 Windows", "v2rayN/7.25.6", "", false},
+		{"v2rayNG/1.8 Android", "v2rayNG/1.10", "", false},
+		{"Clash/1.0", "Mihomo/1.19", "", true},
+		{"Clash Verge/1.7", "clash-verge/v2.4", "", true},
+		{"FlClash/0.8 Android", "Mihomo/1.18 Linux", "", true},
+		{"Shadowrocket/2.2 iPhone", "Shadowrocket/2.3", "", false},
+		{"Hiddify/2", "Hiddify/3", "", false},
+		{"", "UnknownClient/1", "&format=clash", true},
+		{"Mihomo/1", "Clash/2", "&format=v2rayn", false},
+	} {
+		t.Run(tc.first+tc.format, func(t *testing.T) {
+			testDir(t)
+			u := &User{Name: "alice", Sub: key(), Plan: Plan{GB: 10, Max: 2, H: true, US: true}, Until: time.Now().Unix() + 600}
+			d := DB{Users: map[string]*User{u.Name: u}}
+			batchSave(t, d)
+			get := func(device, ua, hw string, want int) *httptest.ResponseRecorder {
+				t.Helper()
+				ctx, cancel := context.WithCancel(context.Background())
+				cancel()
+				r := httptest.NewRequest("GET", "/s/"+u.Sub+"?device="+device+tc.format, nil).WithContext(ctx)
+				r.Header.Set("User-Agent", ua)
+				r.Header.Set("X-HWID", hw)
+				w := httptest.NewRecorder()
+				serve(w, r)
+				if w.Code != want {
+					t.Fatalf("%s status %d, want %d", ua, w.Code, want)
+				}
+				return w
+			}
+			a, b := key()[:32], key()[:32]
+			get(a, tc.first, "", 200)
+			get(b, tc.first, "", 200)
+			d, err := readDB()
+			if err != nil {
+				t.Fatal(err)
+			}
+			u = d.Users["alice"]
+			if len(u.Devices) != 2 {
+				t.Fatal("same client on separate links merged")
+			}
+			u.Links = map[string][]string{}
+			for slot := range u.Devices {
+				u.Links[slot] = []string{"hysteria2://" + slot + "@example.org:443?sni=example.org#HY2"}
+			}
+			batchSave(t, d)
+			original := get(a, tc.first, "", 200)
+			updated := get(a, tc.next, "", 200)
+			if original.Body.String() != updated.Body.String() || updated.Body.String() == get(b, tc.next, "", 200).Body.String() {
+				t.Fatal("wrong device returned after version change")
+			}
+			if tc.yaml {
+				if !strings.Contains(updated.Body.String(), "proxy-groups:") {
+					t.Fatal("missing Clash configuration")
+				}
+			} else if raw, err := base64.StdEncoding.DecodeString(updated.Body.String()); err != nil || !strings.HasPrefix(string(raw), "hysteria2://") {
+				t.Fatal("missing Base64 nodes")
+			}
+			get(key()[:32], tc.next, "", 403)
+			if upgraded := get(a, tc.next, "stable-id", 200); upgraded.Body.String() != original.Body.String() {
+				t.Fatal("HWID upgrade lost slot")
+			}
+			if get(key()[:32], tc.next, "stable-id", 200).Body.String() != original.Body.String() {
+				t.Fatal("stable HWID lost slot")
+			}
+		})
 	}
 }
