@@ -15,6 +15,15 @@
 .onlineBadge:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
 .onlineBadge.live{color:#09654d;background:#def7ed}
 .onlineBadge.risk{color:#a22c17;background:#fff0e9}
+.notice{background:#f1f6ff;border-color:#cbdcfa}
+.notice h2{margin:0}
+.noticeBody{margin-top:12px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}
+.history{margin:16px 0}
+.history summary,.deviceRow summary{cursor:pointer;color:#2852aa}
+.visits{max-height:380px;overflow:auto}
+.visit{border-top:1px solid #e2e8f2;margin-top:10px;padding-top:10px;overflow-wrap:anywhere}
+.visit details,.deviceRow details{font-size:13px;margin-top:5px}
+#noticeText{display:block;box-sizing:border-box;width:100%;padding:12px;font:inherit;resize:vertical;border:1px solid #cbd5e1;border-radius:10px;margin:8px 0 16px}
 .userRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;row-gap:4px}
 .userRow>button{margin-top:4px}
 .remark{grid-column:1/-1;min-width:0;font-size:14px}
@@ -44,7 +53,7 @@
 #updates .settingsActions{max-width:360px}
 #updateStatus{margin-top:14px;overflow-wrap:anywhere}
 @media(max-width:480px){#account{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-left:0}#account button{font-size:14px}nav button{font-size:14px;padding-inline:7px}.settingsActions{gap:6px}.settingsActions button{font-size:14px}}
-</style><header><strong><i>S</i>SuperLink</strong><span class="warn">__VERSION__</span><div id="account" class="push"></div></header><main><div id="app"></div><footer>SuperLink · 用量含上传与下载 · 客户端首次更新订阅时自动登记。</footer></main><div id="msg" role="status"></div>
+</style><header><strong><i>S</i>SuperLink</strong><span class="warn">__VERSION__</span><div id="account" class="push"></div></header><main><div id="app"></div><footer>SuperLink · 用量含上传与下载 · 请勿转发订阅链接或节点。</footer></main><div id="msg" role="status"></div>
 <script src="/cdn.js"></script>
 <script>
 const $=id=>document.getElementById(id),adminPage=location.pathname=='/admin'
@@ -90,7 +99,7 @@ async function api(Action,data={}){
  if(state.me!==me){selected='demo';reg=false;tab=0}
  ;({smtp={},panels:sources={},cdnCount,db,me,mailReady,sender}=state)
  if(expired)return signedOut()
- draw();if(!['state','login','logout'].includes(Action))note(Action==='pauseDevice'?'已停用，等待面板同步下线':Action==='resumeDevice'?'已恢复，等待面板同步':Action==='drop'?'已移除，等待面板撤销凭据':Action==='rename'?'用户名已改为 '+me+'，下次请用新用户名登录':Action==='resetSub'?'链接已重置，请复制新链接并在各客户端替换旧地址':Action==='deleteUser'?'账号已删除':Action==='register'?'注册成功':'设置已保存')
+ draw();if(!['state','login','logout'].includes(Action))note(Action==='setNotice'?(db.Notice?.Text?'公告已发布':'公告已撤下'):Action==='clearDevices'?'已清空登记，等待面板同步':Action==='pauseDevice'?'已停用，等待面板同步下线':Action==='resumeDevice'?'已恢复，等待面板同步':Action==='drop'?'已移除，等待面板撤销凭据':Action==='rename'?'用户名已改为 '+me+'，下次请用新用户名登录':Action==='resetSub'?'链接已重置，请复制新链接并在各客户端替换旧地址':Action==='deleteUser'?'账号已删除':Action==='register'?'注册成功':'设置已保存')
  return true
  }catch(e){if(current())note('操作失败，请刷新重试');console.error(e)}}
 const copy=async t=>{try{await navigator.clipboard.writeText(t);note('已复制')}catch{prompt('请复制',t)}}
@@ -291,14 +300,14 @@ function registrationSettings(){
 
 function draw(){
  ++panelSyncRun
- document.querySelector('footer').innerText=me?'双向流量合计，刷新查看。客户端首次更新订阅时自动登记。':'SuperLink · '+registrationLabel()
+ document.querySelector('footer').innerText=me?'双向流量合计，刷新查看。请勿转发订阅链接或节点。':'SuperLink · '+registrationLabel()
  $('account').innerHTML=me?`${esc(me==='admin'?db.AdminName:me)}　${me==='admin'?'<button onclick="openAdminRename()">修改用户名</button> <button onclick="openPassword(false)">修改密码</button> ':me!=='demo'?'<button onclick="toggleRename()" aria-controls="renameBox" aria-expanded="false" id="renameButton">修改用户名</button> <button onclick="openPassword(false)">修改密码</button> ':''}<button onclick="api('logout')">退出</button>`:`<a href="${adminPage?'/':'/admin'}">${adminPage?'用户登录':'管理入口'}</a>`
  if(!me){$('app').innerHTML=`<form class="login" onsubmit="event.preventDefault();api(reg?'register':'login',Object.fromEntries(new FormData(this)))"><section><h1>${reg?'创建账号':adminPage?'管理后台':'用户中心'}</h1><p>${reg?'注册后自动分配默认线路':'登录以管理你的订阅和线路'}</p><label>账号<input name="Name" required autocomplete="username" ${adminPage?'placeholder="管理员用户名"':''} ${reg?'pattern="[A-Za-z]{2,24}" title="请使用真实名字的拼音，仅限 2–24 个英文字母" placeholder="例如 zhangsan" aria-describedby="nameHint" autocapitalize="none" spellcheck="false"':''}></label>${reg?'<small id="nameHint">请使用真实名字的拼音，仅限 2–24 个英文字母。</small>':''}<label>密码<input type="password" required name="Password" placeholder="请输入密码" autocomplete="${reg?'new':'current'}-password"></label>${reg?'<small>数字、大小写字母和特殊字符可自由组合，无需混用。建议至少 12 位，最长 72 字节。</small>'+emailFields():''}<button class="primary">${reg?'注册并登录':'登录'}</button>${adminPage?'':`<button type="button" onclick="reg=!reg;draw()">${reg?'已有账号，返回登录':'注册账号'}</button>`}${!adminPage&&!reg?'<button type="button" onclick="openPassword(true)">忘记密码？</button><small id="nameHint"><b>新用户注册</b>　请使用真实名字的拼音，仅限 2–24 个英文字母。例如，张三填写 zhangsan。</small>':''}</section></form>`;return}
  if(me=='demo'){$('app').innerHTML='<section>原演示账户不下发真实节点。请退出后注册新账号。</section>';return}
  if(me!='admin'){user(db.Users[me]);return}
  let users=Object.values(db.Users).filter(x=>x.Name!='demo'),u=users.find(x=>x.Name==selected)||users[0];selected=u?.Name
- $('app').innerHTML=`<article><h1>订阅管理</h1><div class="flex">${[['注册用户',users.length],['已登记设备',users.reduce((s,v)=>s+count(v),0)],['已用流量',users.reduce((s,v)=>s+v.Used,0).toFixed(1)+' GB'],['落地线路',Object.values(sources).reduce((n,v)=>n+(v.Routes?.length||0),0)]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div></article><nav>${['用户与权限','注册默认值','线路与 CDN','VPS 管理','系统更新'].map((v,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};draw()">${v}</button>`).join('')}<button class="push" onclick="api('state')">刷新</button></nav>`+
- (tab==0?`<div class="grid"><div><section><h2>用户列表</h2>${users.map(v=>`<div class="row userRow"><div><b>${esc(v.Name)}</b>　${badge(v)}<br><small>${emailStatus(v)} · ${routes(v.Plan).map(esc).join(' / ')} · ${+v.Used.toFixed(6)} / ${v.Plan.GB} GB · ${count(v)}/${v.Plan.Max} 台</small>${userActivity(v)}</div><button class="push ${v==u?'primary':''}" data-name="${esc(v.Name)}" onclick="selected=this.dataset.name;draw()">管理</button>${remarkEditor(v)}</div>`).join('')}</section>${u?devices(u,true):' '}</div>${u?editor(u.Plan,u):'<section>请在注册默认值中配置发件邮箱和注册方式。</section>'}</div>`:tab==1?registrationSettings():tab===4?updateSettings():tab===3?panelList():`<div id="poolRoot"><section>正在加载优选 IP 方案…</section></div>`)
+ $('app').innerHTML=`<article><h1>订阅管理</h1><div class="flex">${[['注册用户',users.length],['已登记设备',users.reduce((s,v)=>s+count(v),0)],['已用流量',users.reduce((s,v)=>s+v.Used,0).toFixed(1)+' GB'],['落地线路',Object.values(sources).reduce((n,v)=>n+(v.Routes?.length||0),0)]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div></article><nav>${['用户与权限','注册默认值','线路与 CDN','VPS 管理','系统更新','公告管理'].map((v,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};draw()">${v}</button>`).join('')}<button class="push" onclick="api('state')">刷新</button></nav>`+
+ (tab==0?`<div class="grid"><div><section><h2>用户列表</h2>${users.map(v=>`<div class="row userRow"><div><b>${esc(v.Name)}</b>　${badge(v)}<br><small>${emailStatus(v)} · ${routes(v.Plan).map(esc).join(' / ')} · ${+v.Used.toFixed(6)} / ${v.Plan.GB} GB · ${count(v)}/${v.Plan.Max} 台</small>${userActivity(v)}</div><button class="push ${v==u?'primary':''}" data-name="${esc(v.Name)}" onclick="selected=this.dataset.name;draw()">管理</button>${remarkEditor(v)}</div>`).join('')}</section>${u?devices(u):' '}</div>${u?editor(u.Plan,u):'<section>请在注册默认值中配置发件邮箱和注册方式。</section>'}</div>`:tab==1?registrationSettings():tab===5?noticeEditor():tab===4?updateSettings():tab===3?panelList():`<div id="poolRoot"><section>正在加载优选 IP 方案…</section></div>`)
  if(tab===2)openPools()
 }
 function panelInfo(){
@@ -419,59 +428,112 @@ function userActivity(u){
  const online=list.filter(p=>p.Status==='在线').length
  const ips=new Set(list.flatMap(p=>p.IPs||[]))
  const partial=list.some(p=>p.Partial)
- const status=list.some(p=>p.Shared)?'疑似共享':online?'在线':!list.length?'无设备':partial?'未知':'离线'
- return `<div class="activityLine">${onlineBadge(status)}<small>${online} 台在线 · 近 3 分钟 IP ${partial?(ips.size?'≥ '+ips.size:'未知'):ips.size}</small></div>`
+ const status=u.Sharing?'疑似共享':online?'在线':!list.length?'无设备':partial?'未知':'离线'
+ return `<div class="activityLine">${onlineBadge(status)}<small>最近订阅：${activityTime(Math.max(0,...Object.values(u.Fetch||{}).map(v=>v.At)))}</small><small>${online} 台在线 · 近 3 分钟 IP ${partial?(ips.size?'≥ '+ips.size:'未知'):ips.size}</small></div>`
 }
 function deviceAction(button,action){
  const {name,token}=button.dataset
  const msg=action==='pauseDevice'?'停用此设备并通知面板下线？该设备保留名额，已有连接可能延迟断开。':action==='resumeDevice'?'恢复此设备？已有节点凭据将重新启用。':'移除后将撤销该设备的节点凭据。持有有效个人订阅链接的人仍可重新登记。确认移除？'
  if(confirm(msg))api(action,{Name:name,Token:token})
 }
-function deviceRow(u,admin,t,n){
+function deviceRow(u,t,n){
  const p=u.Presence?.[t]||{}, f=u.Fetch?.[t], paused=u.Paused?.[t]
  const attrs=`data-name="${esc(u.Name)}" data-token="${esc(t)}"`
  const kind=u.Bound?.[t]=='hwid'?'HWID':u.Bound?.[t]?.startsWith('link')?'链接识别':u.Bound?.[t]?'客户端识别':'旧链接'
  const allocation=paused?'已停用':u.Links&&t in u.Links?'已分配':'待同步或停用'
  const control=(label,action)=>`<button ${attrs} onclick="deviceAction(this,'${action}')">${label}</button>`
  return `<div class="deviceRow">
- <div class="activityLine"><b>${esc(n)}</b>${onlineBadge(p.Status||'未知')}${admin&&p.Shared?onlineBadge('疑似共享'):''}</div>
+ <div class="activityLine"><b>${esc(n)}</b>${onlineBadge(p.Status||'未知')}</div>
  <small>${allocation} · ${kind} · ${u.LegacyUsage?'历史累计':'本期'} ${((u.Usage?.[t]||0)/1e6).toFixed(3)} MB</small>
  <small>最近订阅：${activityTime(f?.At)}${f?.Client?' · '+esc(f.Client):''}</small>
- ${admin?`<small>订阅 IP：${esc(f?.IP||'暂无记录')}</small>
- <small>节点来源 IP：${p.IPs?.length?p.IPs.map(esc).join('、'):p.Status==='离线'?'无在线连接':'暂无可靠数据'}${p.Partial&&p.IPs?.length?'（部分数据）':''}</small>
- <small>面板采样：${activityTime(p.Sample)}</small>`:''}
- <div class="activityLine">${admin?(paused?control('恢复设备','resumeDevice'):control('强制下线','pauseDevice')):''}
- ${!admin&&!paused&&u.Bound?.[t]?.startsWith('link:')?`<button data-slot="${esc(t)}" onclick="copy(subscriptionURL(db.Users[me],'auto',db.Users[me].Bound[this.dataset.slot].slice(5)))">复制原设备链接</button>`:''}
- ${admin||!paused?control(admin?'撤销设备':'移除','drop'):''}</div></div>`
+ <small>面板采样：${activityTime(p.Sample)}</small>
+ <details><summary>查看 IP</summary><small>订阅 IP：${esc(f?.IP||'暂无记录')}</small>
+ <small>节点来源 IP：${p.IPs?.length?p.IPs.map(esc).join('、'):p.Status==='离线'?'无在线连接':'暂无可靠数据'}${p.Partial&&p.IPs?.length?'（部分数据）':''}</small></details>
+ <div class="activityLine">${paused?control('恢复设备','resumeDevice'):control('强制下线','pauseDevice')}${control('撤销设备','drop')}</div></div>`
 }
-function devices(u,admin){
- const title=`${admin?esc(u.Name)+' · ':''}已登记设备　${count(u)} / ${u.Plan.Max}`
- const hint=admin?'面板约每 30 秒采样。在线设备近 3 分钟出现至少 3 个不同公网 IP 时提示疑似共享。换网、双栈或中转可能影响判断，仅作参考。':'首次更新订阅时自动登记。重新导入时可复制原设备链接，避免多占名额。'
- const body=`<p>${hint}</p>${count(u)?'':'<p>还没有设备拉取订阅。</p>'}${Object.entries(u.Devices||{}).map(([t,n])=>deviceRow(u,admin,t,n)).join('')}<div class="row"><button onclick="api('state')">更新设备与流量统计</button></div>`
- return admin?`<section><h2>${title}</h2>${body}</section>`:foldCard('myDevices',title,body)
+function devices(u){
+ return `<section><h2>${esc(u.Name)} · 已登记设备　${count(u)} / ${u.Plan.Max}</h2>
+ ${u.Sharing?`<p class="warn">疑似共享：${esc(u.Sharing)}。仅供核对，未限制使用。</p>`:''}
+ <details class="history" data-name="${esc(u.Name)}" ontoggle="readHistory(this)"><summary>近 7 天订阅访问历史</summary>
+ <p>同一链接短时间内的重复请求合并显示，最多 512 条。版本或 IP 变化不会单独触发提醒。</p><div class="visits"></div></details>
+ ${count(u)?'':'<p>暂无登记</p>'}${Object.entries(u.Devices||{}).map(([t,n])=>deviceRow(u,t,n)).join('')}
+ <div class="row"><button onclick="api('state')">更新设备与流量统计</button>${count(u)?`<button data-name="${esc(u.Name)}" onclick="clearDevices(this)">清空全部登记</button>`:''}</div></section>`
+}
+const sessionPrefs=new Map()
+function pref(k,value){
+ if(value!==undefined)sessionPrefs.set(k,value)
+ for(const area of ['localStorage','sessionStorage']){
+  try{
+   if(value!==undefined)window[area].setItem(k,value)
+   const saved=window[area].getItem(k)
+   if(saved!==null)return saved
+  }catch{}
+ }
+ return sessionPrefs.get(k)
+}
+function browserID(u){
+ const k='superlink.link.'+u.Profile
+ const old=pref(k)
+ if(/^[a-f0-9]{32}$/.test(old))return old
+ const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
+ return pref(k,id)
+}
+function announcement(u){
+ const n=db.Notice
+ if(!n?.Text||pref('superlink.read.'+u.Profile)===n.ID)return ''
+ return `<section id="notice" class="notice"><div class="flex"><h2>公告</h2><button class="push" onclick="pref('superlink.read.'+db.Users[me].Profile,db.Notice.ID);$('notice').remove()">已读关闭</button></div><div class="noticeBody">${esc(n.Text)}</div></section>`
+}
+function noticeEditor(){
+ const text=db.Notice?.Text||''
+ return `<section><h2>公告管理</h2><p>${text?'当前公告已发布，更新后将重新提醒所有用户。':'暂无公告。发布后，用户登录即可在首页顶部查看。'}</p>
+ <form onsubmit="event.preventDefault();saveNotice(false)"><label>公告内容（最多 500 字）<textarea id="noticeText" required maxlength="500" rows="6" placeholder="填写通知内容，支持换行">${esc(text)}</textarea></label>
+ <div class="flex"><button class="primary">${text?'更新公告':'发布公告'}</button>${text?'<button type="button" onclick="saveNotice(true)">撤下公告</button>':''}</div></form></section>`
+}
+function saveNotice(remove){
+ const text=remove?'':$('noticeText').value.trim()
+ if(!remove&&!text)return note('请填写公告内容')
+ if(confirm(remove?'确定撤下当前公告？':'确定向全部用户发布这条公告？'))api('setNotice',{Token:db.Notice?.ID||'',NoticeText:text})
+}
+function clearDevices(btn){
+ const u=db.Users[btn.dataset.name]
+ if(confirm('确定清空 '+u.Name+' 的全部 '+count(u)+' 条登记？已停用的登记也会清除。原节点将被撤销，客户端需更新订阅。早期 /sub/ 地址将失效。个人订阅地址、套餐、到期时间及账号已用流量不变。')){
+ api('clearDevices',{Name:u.Name,Token:u.DeviceRevision})
+ }
+}
+async function readHistory(box){
+ if(!box.open)return
+ const out=box.querySelector('.visits'),name=box.dataset.name
+ const current=()=>box.isConnected&&me==='admin'&&selected===name
+ out.textContent='正在读取…'
+ try{
+ const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({Action:'history',Name:name,Actor:me})})
+ if(!current())return
+ if(!r.ok){out.textContent='读取失败';return responseError(r,current)}
+ const rows=await r.json()
+ if(!current())return
+ if(!rows?.length){out.textContent='近 7 天暂无订阅记录';return}
+ out.innerHTML=rows.reverse().map(v=>`<div class="visit"><div class="flex"><b>${esc(v.Client==='客户端'?'未知客户端':v.Client)} ${esc(v.Version)}</b><small>${esc(v.OS||'系统未知')}</small></div><small>${activityTime(v.At)} · 链接 ${esc(v.Link)}${v.Count>1?' · '+v.Count+' 次':''}</small>${v.IP?`<details><summary>来源 IP</summary>${esc(v.IP)}</details>`:''}</div>`).join('')
+ }catch{if(current())out.textContent='读取失败，请重新展开'}
+}
+function usageGuide(){
+ return foldCard('guide','使用说明',`<p>登录后复制自动适配链接，粘贴到客户端的订阅管理中，保存后更新订阅。</p><p>如果客户端无法识别，请选择 v2rayN 或 Clash 对应格式。建议打开客户端自动更新。</p><p>订阅仅供本人使用，请勿转发链接或节点。若链接泄露，请重置订阅并联系管理员。</p>`)
 }
 async function resetSub(button){
- if(!confirm('确定重置订阅链接？所有旧订阅地址将立即失效。已登记的链接识别设备请在设备列表复制原设备的新链接。\n\n已导入的节点仍可使用。如有陌生设备，请在重置后移除。'))return
+ if(!confirm('重置后所有旧订阅地址将立即失效，请重新复制并在客户端中替换。已导入的节点仍可能可用，如有泄露请联系管理员。'))return
  button.disabled=true
  try{await api('resetSub',{Token:db.Users[me].Sub})}finally{button.disabled=false}
 }
-function subscriptionURL(u,format,device){
+function subscriptionURL(u,format){
  const url=new URL('/s/'+u.Sub,location.origin)
  if(format!=='auto')url.searchParams.set('format',format)
- if(!device)device=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
- url.searchParams.set('device',device)
+ url.searchParams.set('device',browserID(u))
  return url.href
-}
-function copySubscription(field,format){
- const url=field.value
- field.value=subscriptionURL(db.Users[me],format)
- copy(url)
 }
 function personal(u){
 const items=[['auto','自动适配','根据客户端选择格式'],['v2rayn','v2rayN','Base64 节点列表'],['clash','Clash','Mihomo · YAML 配置']]
-return `<section><div class="flex"><h2 style="margin:0">个人订阅链接</h2>${me==='demo'?'':'<button class="push" onclick="resetSub(this)">重置订阅链接</button>'}</div><p>每台设备请分别点击一次复制，再导入客户端。首次更新时自动登记，共享套餐流量。请勿将同一链接导入多台设备。</p>${items.map(([key,name,desc])=>{
+return `<section><div class="flex"><h2 style="margin:0">个人订阅链接</h2>${me==='demo'?'':'<button class="push" onclick="resetSub(this)">重置订阅链接</button>'}</div><p>请在需要使用的电脑或手机上分别登录本页复制。推荐自动适配，三种格式任选其一，请勿转发。</p>${items.map(([key,name,desc])=>{
 const id=key==='auto'?'personalURL':'url-'+key
-return `<div class="row subline"><div style="min-width:168px"><b>${name}</b><small style="display:block">${desc}</small></div><input style="flex:1;min-width:130px;margin:0" type="password" aria-label="${name}订阅链接" autocomplete="off" readonly id="${id}" value="${esc(subscriptionURL(u,key))}"><button onclick="const field=$('${id}');field.type=field.type=='text'?'password':'text';this.textContent=field.type=='text'?'隐藏':'显示'">显示</button><button class="primary" onclick="copySubscription($('${id}'),'${key}')">复制${name}链接</button></div>`
+return `<div class="row subline"><div style="min-width:168px"><b>${name}</b><small style="display:block">${desc}</small></div><input style="flex:1;min-width:130px;margin:0" type="password" aria-label="${name}订阅链接" autocomplete="off" readonly id="${id}" value="${esc(subscriptionURL(u,key))}"><button onclick="const field=$('${id}');field.type=field.type=='text'?'password':'text';this.textContent=field.type=='text'?'隐藏':'显示'">显示</button><button class="primary" onclick="copy($('${id}').value)">复制${name}链接</button></div>`
 }).join('')}</section>`}
 
 function toggleRename(){
@@ -480,11 +542,11 @@ function toggleRename(){
  $('renameButton').setAttribute('aria-expanded',String(!box.hidden))
  if(box.hidden){$('renameForm').reset();$('renameButton').focus()}else $('newName').focus()
 }
-function user(u){let p=u.Plan;$('app').innerHTML=`<section id="renameBox" hidden>
+function user(u){let p=u.Plan;$('app').innerHTML=`${announcement(u)}<section id="renameBox" hidden>
  <h2>修改用户名</h2>
- <p>当前用户名为 ${esc(u.Name)}。修改后请用新用户名和原密码登录，订阅链接、设备和流量保持不变。</p>
+ <p>当前用户名为 ${esc(u.Name)}。修改后请用新用户名和原密码登录，订阅链接和流量保持不变。</p>
  <form id="renameForm" onsubmit="event.preventDefault();api('rename',Object.fromEntries(new FormData(this)))">
  <div class="grid"><label>新用户名<input id="newName" name="Name" required pattern="[A-Za-z]{2,24}" maxlength="24" title="请使用真实名字的拼音，仅限 2–24 个英文字母" placeholder="例如 zhangsan" autocomplete="off" autocapitalize="none" spellcheck="false"><small>请使用真实名字的拼音，仅限 2–24 个英文字母。</small></label>
  <label>当前密码<input type="password" name="Password" required autocomplete="current-password" placeholder="输入当前密码确认身份"></label></div>
- <div class="flex"><button class="primary">确认修改</button><button type="button" onclick="toggleRename()">取消</button></div></form></section><article><h1>我的订阅　${badge(u)}</h1><small>剩余流量</small><b>${Math.max(0,p.GB-u.Used).toFixed(1)} GB</b><div class="meter"><div style="width:${Math.min(100,u.Used/p.GB*100)}%"></div></div><small>已用 ${+u.Used.toFixed(6)} / ${p.GB} GB　·　${date(u)} 到期　·　${u.Email?'绑定邮箱 '+esc(u.Email):'未绑定邮箱，无法自助找回密码'}</small><br><small>流量额度按后台同步执行，多台设备同时使用时可能暂时超过总额度。</small></article>${personal(u)}<div class="grid">${foldCard('myRoutes','我的线路',routes(p).map(r=>routeProtocols(p,r).map(v=>`<div class="row"><b>${esc(r)}</b><span class="push">${v}</span></div>`).join('')||`<div class="row"><b>${esc(r)}</b><span class="push warn">暂不可用</span></div>`).join(''))}${devices(u,false)}</div>`}
+ <div class="flex"><button class="primary">确认修改</button><button type="button" onclick="toggleRename()">取消</button></div></form></section><article><div class="flex"><h1>我的订阅　${badge(u)}</h1><button class="push" onclick="api('state')">刷新流量</button></div><small>剩余流量</small><b>${Math.max(0,p.GB-u.Used).toFixed(1)} GB</b><div class="meter"><div style="width:${Math.min(100,u.Used/p.GB*100)}%"></div></div><small>已用 ${+u.Used.toFixed(6)} / ${p.GB} GB　·　${date(u)} 到期　·　${u.Email?'绑定邮箱 '+esc(u.Email):'未绑定邮箱，无法自助找回密码'}</small><br><small>流量额度按后台同步执行，流量统计可能略有延迟。</small></article>${personal(u)}<div class="grid">${foldCard('myRoutes','我的线路',routes(p).map(r=>routeProtocols(p,r).map(v=>`<div class="row"><b>${esc(r)}</b><span class="push">${v}</span></div>`).join('')||`<div class="row"><b>${esc(r)}</b><span class="push warn">暂不可用</span></div>`).join(''))}${usageGuide()}</div>`}
 api('state')</script></html>

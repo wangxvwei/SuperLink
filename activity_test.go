@@ -66,21 +66,21 @@ func TestActivityPrivacyAndEnforcement(t *testing.T) {
 	if a.online["unrelated"] {
 		t.Fatal("foreign credentials")
 	}
-	if v := u.presence(slot, true, now); !v.Shared || len(v.IPs) != 3 || v.Status != "在线" {
+	if v := u.presence(slot, now); len(v.IPs) != 3 || v.Status != "在线" {
 		t.Fatalf("invalid activity %+v", v)
 	}
-	if v := u.presence(slot, true, now+100); v.Status != "未知" || v.Shared {
+	if v := u.presence(slot, now+100); v.Status != "未知" {
 		t.Fatal("stale sample")
 	}
 	member := batchRequest(t, Request{Action: "state"}, "member", 200).Body.String()
 	admin := batchRequest(t, Request{Action: "state"}, "administrator", 200).Body.String()
-	for _, s := range []string{"8.8.8.8", "9.9.9.9", "Shared", "IPs", "Sample"} {
+	for _, s := range []string{"8.8.8.8", "9.9.9.9", "IPs", "Sample", "Presence", "Devices", "Fetch", "Usage", "DeviceRevision", "Bound", "LegacyUsage"} {
 		if strings.Contains(member, s) || !strings.Contains(admin, s) {
 			t.Fatalf("privacy: %s", s)
 		}
 	}
-	if !strings.Contains(member, "在线") || !strings.Contains(member, "v2rayN · Windows") {
-		t.Fatal("missing public status")
+	if strings.Contains(member, "在线") || strings.Contains(member, "v2rayN · Windows") || strings.Contains(member, slot) {
+		t.Fatal("private status in member response")
 	}
 	q := Request{Action: "pauseDevice", Name: "alice", Token: slot}
 	batchRequest(t, q, "member", 400)
@@ -118,15 +118,15 @@ func TestPartialPanelActivity(t *testing.T) {
 	old := activity
 	defer func() { activity = old }()
 	activity = map[string]panelActivity{}
-	if u.presence("device", true, now).Status != "未知" {
+	if u.presence("device", now).Status != "未知" {
 		t.Fatal("missing panel")
 	}
 	activity[p.Name] = panelActivity{at: now, online: map[string]bool{}}
-	if u.presence("device", true, now).Status != "离线" {
+	if u.presence("device", now).Status != "离线" {
 		t.Fatal("offline status")
 	}
 	activity[p.Name].online[p.regions()[0].email(u.syncID(), "device")] = true
-	if v := u.presence("device", true, now); v.Status != "在线" || !v.Partial || v.Shared {
+	if v := u.presence("device", now); v.Status != "在线" || !v.Partial {
 		t.Fatal("missing IP data")
 	}
 }

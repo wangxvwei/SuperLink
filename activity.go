@@ -19,8 +19,8 @@ type Presence struct {
 	Status  string
 	IPs     []string `json:",omitempty"`
 	Partial bool     `json:",omitempty"`
-	Shared  bool     `json:",omitempty"`
-	Sample  int64    `json:",omitempty"`
+
+	Sample int64 `json:",omitempty"`
 }
 
 var trustedProxy netip.Addr
@@ -77,9 +77,7 @@ func recordFetch(r *http.Request, u *User, token string) {
 	}
 	_, label := clientFingerprint(r.UserAgent())
 	f := FetchInfo{time.Now().Unix(), label, fetchIP(r)}
-	if f == v.Fetch[token] {
-		return
-	}
+	v.addVisit(visitFor(r, v, f.At))
 	v.Fetch[token] = f
 	if save(d) != nil {
 		log.Print("订阅更新时间保存失败")
@@ -159,8 +157,17 @@ func (p Panel) pollActivity() panelActivity {
 }
 
 func activityWorker() {
+	var cleanup time.Time
 	for {
 		lock.Lock()
+		if time.Now().After(cleanup) {
+			if d, err := readDB(); err == nil && d.pruneVisits(time.Now().Unix()) {
+				if save(d) != nil {
+					log.Print("无法清理订阅历史")
+				}
+			}
+			cleanup = time.Now().Add(time.Hour)
+		}
 		snapshot := slices.Clone(panels)
 		lock.Unlock()
 		for _, p := range snapshot {
@@ -176,7 +183,7 @@ func activityWorker() {
 }
 
 // Caller holds lock. Missing or old samples are not evidence of an offline device.
-func (u *User) presence(t string, admin bool, now int64) Presence {
+func (u *User) presence(t string, now int64) Presence {
 	v := Presence{Status: "未知"}
 	seen := map[string]bool{}
 	covered := 0
@@ -196,9 +203,6 @@ func (u *User) presence(t string, admin bool, now int64) Presence {
 				continue
 			}
 			online = true
-			if !admin {
-				continue
-			}
 			hasSource := false
 			for _, s := range a.ips[email] {
 				if s.Timestamp >= now-sourceWindow {
@@ -217,15 +221,10 @@ func (u *User) presence(t string, admin bool, now int64) Presence {
 	} else if complete {
 		v.Status = "离线"
 	}
-	if admin {
-		v.Partial = v.Partial || !complete || online && len(seen) == 0
-		for ip := range seen {
-			v.IPs = append(v.IPs, ip)
-		}
-		slices.Sort(v.IPs)
-		v.Shared = len(v.IPs) >= 3
-	} else {
-		v.Sample = 0
+	v.Partial = v.Partial || !complete || online && len(seen) == 0
+	for ip := range seen {
+		v.IPs = append(v.IPs, ip)
 	}
+	slices.Sort(v.IPs)
 	return v
 }

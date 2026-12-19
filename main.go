@@ -34,35 +34,41 @@ var poolJS []byte
 
 type Plan struct {
 	Extra                string
-	GB, Max, Days        int
+	GB, Days             int
+	Max                  int `json:",omitempty"`
 	TW, US, R, H, X, CDN bool
 }
 type User struct {
-	PanelLinks  map[string]map[string][]string `json:",omitempty"`
-	PanelBytes  map[string]int64               `json:",omitempty"`
-	PanelBase   map[string]int64
-	SyncID      string `json:",omitempty"`
-	Email       string `json:",omitempty"`
-	AdminRemark string `json:",omitempty"`
-	Sub         string
-	Auto        map[string]bool `json:",omitempty"`
-	Total, Base int64
-	Links       map[string][]string `json:",omitempty"`
-	Bound       map[string]string   `json:",omitempty"`
-	Usage       map[string]int64
-	Name        string
-	Plan        Plan
-	Used        float64
-	Until       int64
-	Off         bool
-	Devices     map[string]string
-	Fetch       map[string]FetchInfo `json:",omitempty"`
-	Paused      map[string]bool      `json:",omitempty"`
-	Presence    map[string]Presence  `json:",omitempty"` // Response only.
-	Hash        string               `json:",omitempty"`
-	LegacyUsage bool                 `json:",omitempty"` // Response only, no per-device renewal snapshot.
+	History        []Visit                        `json:",omitempty"`
+	Sharing        string                         `json:",omitempty"`
+	DeviceRevision string                         `json:",omitempty"`
+	PanelLinks     map[string]map[string][]string `json:",omitempty"`
+	PanelBytes     map[string]int64               `json:",omitempty"`
+	PanelBase      map[string]int64
+	SyncID         string `json:",omitempty"`
+	Email          string `json:",omitempty"`
+	AdminRemark    string `json:",omitempty"`
+	Sub            string
+	Auto           map[string]bool `json:",omitempty"`
+	Total, Base    int64
+	Links          map[string][]string `json:",omitempty"`
+	Bound          map[string]string   `json:",omitempty"`
+	Usage          map[string]int64
+	Name           string
+	Plan           Plan
+	Used           float64
+	Until          int64
+	Off            bool
+	Devices        map[string]string
+	Fetch          map[string]FetchInfo `json:",omitempty"`
+	Paused         map[string]bool      `json:",omitempty"`
+	Presence       map[string]Presence  `json:",omitempty"` // Response only.
+	Hash           string               `json:",omitempty"`
+	LegacyUsage    bool                 `json:",omitempty"` // Response only, no per-device renewal snapshot.
 }
+type Notice struct{ ID, Text string }
 type DB struct {
+	Notice        Notice
 	VerifyEmail   bool
 	NoInvite      bool
 	Last          int64
@@ -73,6 +79,7 @@ type DB struct {
 	Edge          int
 }
 type Request struct {
+	NoticeText *string
 	MailSettings
 	Actor                                 string
 	VerifyEmail                           *bool
@@ -150,6 +157,7 @@ func save(d DB) error {
 	if err := d.validateUsers(); err != nil {
 		return err
 	}
+	d.pruneVisits(time.Now().Unix())
 	b, e := json.Marshal(d)
 	if e != nil {
 		return e
@@ -287,7 +295,7 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		me = ""
 	}
 	switch q.Action {
-	case "pauseDevice", "resumeDevice", "adminRename", "adminPassword", "inviteMode", "deleteUser", "default", "edit", "renew", "setInvite", "rotateInvite", "setEmail", "setRemark":
+	case "history", "setNotice", "clearDevices", "drop", "pauseDevice", "resumeDevice", "adminRename", "adminPassword", "inviteMode", "deleteUser", "default", "edit", "renew", "setInvite", "rotateInvite", "setEmail", "setRemark":
 		if me != "admin" {
 			status := http.StatusBadRequest
 			if q.Action == "setInvite" || q.Action == "rotateInvite" || q.Action == "setEmail" || q.Action == "setRemark" {
@@ -300,7 +308,7 @@ func serve(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, message, status)
 			return
 		}
-	case "rename", "changePassword", "resetSub", "drop":
+	case "rename", "changePassword", "resetSub":
 		if me == "" {
 			fail(sessionExpired)
 			return
@@ -369,6 +377,47 @@ func serve(w http.ResponseWriter, r *http.Request) {
 	var oldResetKey string
 	switch q.Action {
 	case "state", "logout", "register", "login":
+	case "history":
+		v := d.Users[q.Name]
+		if v == nil || q.Name == "demo" {
+			fail("用户不存在")
+			return
+		}
+		d.pruneVisits(time.Now().Unix())
+		for i := range v.History {
+			v.History[i].Hardware = ""
+			if len(v.History[i].Link) > 8 {
+				v.History[i].Link = v.History[i].Link[:8]
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(v.History)
+		return
+	case "setNotice":
+		if q.NoticeText == nil || q.Token != d.Notice.ID {
+			fail("公告已更新，请刷新后再试")
+			return
+		}
+		text := strings.TrimSpace(*q.NoticeText)
+		if utf8.RuneCountInString(text) > 500 {
+			fail("公告最多 500 字")
+			return
+		}
+		d.Notice = Notice{ID: key()[:16], Text: text}
+	case "clearDevices":
+		v := d.Users[q.Name]
+		if v == nil || q.Name == "demo" || len(v.Devices) == 0 || q.Token != v.deviceRevision() {
+			fail("登记列表已变化，请刷新后重试")
+			return
+		}
+		v.Devices = map[string]string{}
+		v.Auto = nil
+		v.Bound = nil
+		v.Links = nil
+		v.PanelLinks = nil
+		v.Usage = nil
+		v.Fetch = nil
+		v.Paused = nil
 	case "adminRename", "adminPassword":
 		if !verifyPassword(w, "admin", d.Admin, q.Password, "当前密码不正确") {
 			return
@@ -566,12 +615,7 @@ func serve(w http.ResponseWriter, r *http.Request) {
 			u.Auto[t] = true
 		}
 	case "drop", "pauseDevice", "resumeDevice":
-		if admin {
-			u = d.Users[q.Name]
-		} else if q.Name != "" && q.Name != me {
-			fail("需要管理员权限")
-			return
-		}
+		u = d.Users[q.Name]
 		if u == nil || u.Name == "demo" || u.Devices[q.Token] == "" {
 			fail("未找到设备")
 			return
@@ -590,10 +634,6 @@ func serve(w http.ResponseWriter, r *http.Request) {
 				delete(u.Paused, q.Token)
 			}
 			break
-		}
-		if !admin && u.Paused[q.Token] {
-			fail("此设备已由管理员停用")
-			return
 		}
 		delete(u.Paused, q.Token)
 		delete(u.Fetch, q.Token)
@@ -643,79 +683,79 @@ func serve(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if q.Action != "state" && q.Action != "login" && q.Action != "logout" && q.Action != "setRemark" {
+	if q.Action != "state" && q.Action != "login" && q.Action != "logout" && q.Action != "setRemark" && q.Action != "setNotice" {
 		notify()
 	}
 	w.Header().Set("Content-Type", "application/json")
+	var responseDB any
 	if !admin {
-		d = DB{NoInvite: d.NoInvite, VerifyEmail: d.VerifyEmail, Users: map[string]*User{}}
+		users := map[string]any{}
 		if u != nil {
-			u.AdminRemark = ""
-			d.Users[me] = u
+			plan := u.Plan
+			plan.Max = 0
+			users[me] = map[string]any{"Name": u.Name, "Email": u.Email, "Plan": plan, "Used": u.Used, "Until": u.Until, "Off": u.Off, "Sub": u.Sub, "Profile": identifier("profile:" + u.syncID())}
 		}
-	}
-	if admin {
+		public := map[string]any{"NoInvite": d.NoInvite, "VerifyEmail": d.VerifyEmail, "Users": users}
+		if u != nil {
+			public["Notice"] = d.Notice
+		}
+		responseDB = public
+	} else {
 		d.AdminName = adminName
-	}
-	d.Admin = ""
-	for _, v := range d.Users {
-		if v.Links == nil {
-			v.Links = map[string][]string{}
-		}
-		// Only accounts without a renewal snapshot still need legacy carry-over.
-		v.LegacyUsage = v.PanelBase == nil
-		if v.PanelBase != nil || v.Usage == nil {
-			v.Usage = map[string]int64{}
-		}
-		v.Presence = map[string]Presence{}
-		if !admin {
-			for t, f := range v.Fetch {
-				f.IP = ""
-				v.Fetch[t] = f
+		d.Admin = ""
+		now := time.Now().Unix()
+		d.pruneVisits(now)
+		for _, v := range d.Users {
+			v.Sharing = v.sharing(now)
+			v.History = nil
+			v.DeviceRevision = v.deviceRevision()
+			if v.Links == nil {
+				v.Links = map[string][]string{}
 			}
-		}
-		for t := range v.Devices {
-			v.Presence[t] = v.presence(t, admin, time.Now().Unix())
-			if !v.Paused[t] && v.ready(t) {
-				v.Links[t] = nil
-			} else {
-				delete(v.Links, t)
+			// Only accounts without a renewal snapshot still need legacy carry-over.
+			v.LegacyUsage = v.PanelBase == nil
+			if v.PanelBase != nil || v.Usage == nil {
+				v.Usage = map[string]int64{}
 			}
-			for _, p := range panels {
-				for _, r := range p.regions() {
-					email := r.email(v.syncID(), t)
-					v.Usage[t] += max(0, v.PanelBytes[email]-v.PanelBase[email])
-				}
-			}
-		}
-		v.PanelLinks = nil
-		v.PanelBytes = nil
-		v.PanelBase = nil
-		v.SyncID = ""
-		v.Hash = ""
-		if admin {
-			v.Sub = ""
-		}
-		for t := range v.Links {
-			v.Links[t] = nil
-		}
-		for t := range v.Bound {
-			if strings.HasPrefix(v.Bound[t], "ua:link:") {
-				if admin {
-					v.Bound[t] = "link"
+			v.Presence = map[string]Presence{}
+			for t := range v.Devices {
+				v.Presence[t] = v.presence(t, now)
+				if !v.Paused[t] && v.ready(t) {
+					v.Links[t] = nil
 				} else {
-					v.Bound[t] = strings.TrimPrefix(v.Bound[t], "ua:")
+					delete(v.Links, t)
 				}
-			} else if strings.HasPrefix(v.Bound[t], "ua:") {
-				v.Bound[t] = "client"
-			} else {
-				v.Bound[t] = "hwid"
+				for _, p := range panels {
+					for _, r := range p.regions() {
+						email := r.email(v.syncID(), t)
+						v.Usage[t] += max(0, v.PanelBytes[email]-v.PanelBase[email])
+					}
+				}
+			}
+			v.PanelLinks = nil
+			v.PanelBytes = nil
+			v.PanelBase = nil
+			v.SyncID = ""
+			v.Hash = ""
+			v.Sub = ""
+			for t := range v.Links {
+				v.Links[t] = nil
+			}
+			for t := range v.Bound {
+				if strings.HasPrefix(v.Bound[t], "ua:link:") {
+					v.Bound[t] = "link"
+				} else if strings.HasPrefix(v.Bound[t], "ua:") {
+					v.Bound[t] = "client"
+				} else {
+					v.Bound[t] = "hwid"
+				}
 			}
 		}
+		responseDB = d
 	}
 	mail := senderConfig()
 	sender := mail.Sender
-	result := map[string]any{"cdnCount": len(pools.ips()), "me": me, "db": d, "mailReady": sender != ""}
+	result := map[string]any{"cdnCount": len(pools.ips()), "me": me, "db": responseDB, "mailReady": sender != ""}
 	if admin {
 		result["sender"] = sender
 		result["smtp"] = mail.MailSettings

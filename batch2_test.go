@@ -165,13 +165,13 @@ func TestBatch2DeviceUsage(t *testing.T) {
 			t.Fatalf("device usage = %v, want %d", got, want)
 		}
 	}
-	check(batchRequest(t, Request{Action: "state"}, "member", 200), 330, true)
+	check(batchRequest(t, Request{Action: "state"}, "administrator", 200), 330, true)
 	check(batchRequest(t, Request{Action: "renew", Name: "alice"}, "administrator", 200), 0, false)
 	d := batch2Read(t)
 	u = d.Users["alice"]
 	u.PanelBytes[tw], u.PanelBytes[us] = 90, 240
 	batchSave(t, d)
-	check(batchRequest(t, Request{Action: "state"}, "member", 200), 40, false)
+	check(batchRequest(t, Request{Action: "state"}, "administrator", 200), 40, false)
 }
 
 func TestAdminRemark(t *testing.T) {
