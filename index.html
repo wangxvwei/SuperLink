@@ -11,6 +11,13 @@
 .userRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;row-gap:4px}
 .userRow>button{margin-top:4px}
 .remark{grid-column:1/-1;min-width:0;font-size:14px}
+.routeCard{align-self:start}
+.routeCard summary{cursor:pointer;list-style:none}
+.routeCard summary::-webkit-details-marker{display:none}
+.routeCard h2{display:flex;align-items:center;justify-content:space-between;margin:0}
+.routeCard h2::after{content:"展开 ▾";font-size:14px;font-weight:500;color:#2852aa}
+.routeCard details[open] h2::after{content:"收起 ▴"}
+.routeCard details[open] summary{margin-bottom:13px}
 .remark summary{cursor:pointer;color:#2852aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .remark summary small{margin-left:8px}
 .remark[open] summary small{display:none}
@@ -419,5 +426,5 @@ function user(u){let p=u.Plan;$('app').innerHTML=`<section id="renameBox" hidden
  <form id="renameForm" onsubmit="event.preventDefault();api('rename',Object.fromEntries(new FormData(this)))">
  <div class="grid"><label>新用户名<input id="newName" name="Name" required pattern="[A-Za-z]{2,24}" maxlength="24" title="请使用真实名字的拼音，仅限 2–24 个英文字母" placeholder="例如 zhangsan" autocomplete="off" autocapitalize="none" spellcheck="false"><small>请使用真实名字的拼音，仅限 2–24 个英文字母。</small></label>
  <label>当前密码<input type="password" name="Password" required autocomplete="current-password" placeholder="输入当前密码确认身份"></label></div>
- <div class="flex"><button class="primary">确认修改</button><button type="button" onclick="toggleRename()">取消</button></div></form></section><article><h1>我的订阅　${badge(u)}</h1><small>剩余流量</small><b>${Math.max(0,p.GB-u.Used).toFixed(1)} GB</b><div class="meter"><div style="width:${Math.min(100,u.Used/p.GB*100)}%"></div></div><small>已用 ${+u.Used.toFixed(6)} / ${p.GB} GB　·　${date(u)} 到期　·　${u.Email?'绑定邮箱 '+esc(u.Email):'未绑定邮箱，无法自助找回密码'}</small><br><small>流量额度按后台同步执行，多台设备同时使用时可能暂时超过总额度。</small></article>${personal(u)}<div class="grid"><section><h2>我的线路</h2>${routes(p).map(r=>routeProtocols(p,r).map(v=>`<div class="row"><b>${esc(r)}</b><span class="push">${v}</span></div>`).join('')||`<div class="row"><b>${esc(r)}</b><span class="push warn">暂不可用</span></div>`).join('')}</section>${devices(u,false)}</div>`}
+ <div class="flex"><button class="primary">确认修改</button><button type="button" onclick="toggleRename()">取消</button></div></form></section><article><h1>我的订阅　${badge(u)}</h1><small>剩余流量</small><b>${Math.max(0,p.GB-u.Used).toFixed(1)} GB</b><div class="meter"><div style="width:${Math.min(100,u.Used/p.GB*100)}%"></div></div><small>已用 ${+u.Used.toFixed(6)} / ${p.GB} GB　·　${date(u)} 到期　·　${u.Email?'绑定邮箱 '+esc(u.Email):'未绑定邮箱，无法自助找回密码'}</small><br><small>流量额度按后台同步执行，多台设备同时使用时可能暂时超过总额度。</small></article>${personal(u)}<div class="grid"><section class="routeCard"><details><summary><h2>我的线路</h2></summary>${routes(p).map(r=>routeProtocols(p,r).map(v=>`<div class="row"><b>${esc(r)}</b><span class="push">${v}</span></div>`).join('')||`<div class="row"><b>${esc(r)}</b><span class="push warn">暂不可用</span></div>`).join('')}</details></section>${devices(u,false)}</div>`}
 api('state')</script></html>
