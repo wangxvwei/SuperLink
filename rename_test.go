@@ -81,3 +81,56 @@ func TestRename(t *testing.T) {
 	call("login", "Usere", pw, 400)
 	call("login", "New", pw, 200)
 }
+
+func TestAdminCredentials(t *testing.T) {
+	testDir(t)
+	defer clear(sessions)
+	defer clear(passwordFailures)
+	if err := save(DB{Admin: hash("old"), NoInvite: true, Users: map[string]*User{"alice": {Name: "alice", Sub: "unchanged"}}}); err != nil {
+		t.Fatal(err)
+	}
+	sessions["member"] = "alice"
+	login := func(name, pw string, status int) string {
+		w := batchRequest(t, Request{Action: "login", Name: name, Password: pw}, "", status)
+		if status != 200 {
+			return ""
+		}
+		id := w.Result().Cookies()[0].Value
+		if sessions[id] != "admin" {
+			t.Fatal("lost role")
+		}
+		return id
+	}
+	id := login("admin", "old", 200)
+	q := Request{Action: "adminRename", Name: "Owner", Password: "old"}
+	batchRequest(t, q, "member", 400)
+	q.Password = "bad"
+	batchRequest(t, q, id, 400)
+	q.Password = "old"
+	q.Name = "ALICE"
+	batchRequest(t, q, id, 400)
+	q.Name = "Owner"
+	batchRequest(t, q, id, 204)
+	if sessions[id] != "" {
+		t.Fatal("stale login")
+	}
+	login("admin", "old", 400)
+	batchRequest(t, Request{Action: "register", Name: "owner", Password: "pw"}, "", 400)
+	id = login("Owner", "old", 200)
+	sessions["second"] = "admin"
+	change := Request{Action: "adminPassword", Password: "old", NewPassword: "Updated!"}
+	batchRequest(t, change, "member", 400)
+	batchRequest(t, change, id, 204)
+	if sessions[id] != "" || sessions["second"] != "" || sessions["member"] != "alice" {
+		t.Fatal("incorrect session revocation")
+	}
+	login("Owner", "old", 400)
+	login("Owner", "Updated!", 200)
+	d, err := readDB()
+	if err != nil || d.Users["alice"].Sub != "unchanged" {
+		t.Fatal("subscription changed")
+	}
+	if strings.Contains(batchRequest(t, Request{Action: "state"}, "member", 200).Body.String(), "Owner") {
+		t.Fatal("admin name leaked")
+	}
+}

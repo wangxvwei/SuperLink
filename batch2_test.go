@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -173,6 +174,50 @@ func TestBatch2DeviceUsage(t *testing.T) {
 	check(batchRequest(t, Request{Action: "state"}, "member", 200), 40, false)
 }
 
+func TestAdminRemark(t *testing.T) {
+	batch2Setup(t)
+	u := &User{Name: "alice", Sub: key(), Plan: Plan{GB: 1, Max: 1}, Until: time.Now().Unix() + 600, Hash: hash("password")}
+	slot, _ := u.allocate("ua:"+identifier("Clash · Windows"), "Clash · Windows")
+	u.Links = map[string][]string{slot: {"vless://test"}}
+	batchSave(t, DB{Users: map[string]*User{"alice": u, "demo": {}}})
+	q := Request{Action: "setRemark", Name: "alice"}
+	batchRequest(t, q, "administrator", 400)
+	remark := "private-note"
+	q.AdminRemark = &remark
+	batchRequest(t, q, "member", 403)
+	batchRequest(t, q, "", 403)
+	batchRequest(t, q, "administrator", 200)
+	remark = strings.Repeat("字", 301)
+	batchRequest(t, q, "administrator", 400)
+	state := Request{Action: "state"}
+	if !strings.Contains(batchRequest(t, state, "administrator", 200).Body.String(), "private-note") {
+		t.Fatal("missing admin remark")
+	}
+	for _, session := range []string{"member", ""} {
+		if strings.Contains(batchRequest(t, state, session, 200).Body.String(), "AdminRemark") {
+			t.Fatal("private remark exposed")
+		}
+	}
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest("GET", "/s/"+u.Sub+"?format=v2rayn", nil)
+	r.Header.Set("User-Agent", "FlClash/1.0 Windows")
+	subscription(w, r)
+	if w.Code != 200 || w.Body.String() != base64.StdEncoding.EncodeToString([]byte("vless://test")) || strings.Contains(w.Header().Get("Content-Disposition"), "private-note") {
+		t.Fatal("subscription changed")
+	}
+	renamed := batchRequest(t, Request{Action: "rename", Name: "AliceNew", Password: "password"}, "member", 200)
+	after := batch2Read(t).Users["AliceNew"]
+	if strings.Contains(renamed.Body.String(), "AdminRemark") || after.AdminRemark != "private-note" || after.Sub != u.Sub {
+		t.Fatal("incorrect remark after rename")
+	}
+	q.Name = "AliceNew"
+	remark = ""
+	batchRequest(t, q, "administrator", 200)
+	if batch2Read(t).Users[q.Name].AdminRemark != "" {
+		t.Fatal("failed to clear remark")
+	}
+}
+
 func TestBatch2InviteAndEmail(t *testing.T) {
 	batch2Setup(t)
 	alice := &User{Name: "alice", Email: "old@example.org", Sub: "fixture"}
@@ -191,6 +236,19 @@ func TestBatch2InviteAndEmail(t *testing.T) {
 		t.Fatal("invitation exposed to a member")
 	}
 
+	custom := Request{Action: "setInvite", Invite: "测试Invite2026!&"}
+	batchRequest(t, custom, "member", 403)
+	for _, bad := range []string{"", "short", "invalid invite code", strings.Repeat("a", 65)} {
+		batchRequest(t, Request{Action: "setInvite", Invite: bad}, "administrator", 400)
+	}
+	batchRequest(t, custom, "administrator", 200)
+	inviteDB := batch2Read(t)
+	if !custom.eligible(inviteDB) || (Request{Invite: invite}).eligible(inviteDB) || inviteDB.NoInvite || inviteDB.Users["alice"].Sub != "fixture" {
+		t.Fatal("custom invite did not replace old invite cleanly")
+	}
+	if strings.Contains(batchRequest(t, Request{Action: "state"}, "", 200).Body.String(), custom.Invite) {
+		t.Fatal("public invite leak")
+	}
 	email := Request{Action: "setEmail", Name: "alice"}
 	batchRequest(t, email, "member", 403)
 	batchRequest(t, email, "administrator", 400)

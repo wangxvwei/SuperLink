@@ -1,14 +1,35 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SuperLink</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#172a46;font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif}header,main{width:min(1100px,93%);margin:auto}header,.row,nav,.flex{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{padding:22px 0}strong{font-size:22px;letter-spacing:-.6px}strong i{background:#285bea;color:white;display:inline-block;text-align:center;border-radius:11px;width:36px;margin-right:9px}.push{margin-left:auto}small,p,label{color:#596d88}small{font-size:13px}h1,h2,p{margin:0 0 13px}h1{font-size:27px}h2{font-size:18px}section,article{background:white;padding:24px;border-radius:19px;border:1px solid #e2e8f2;margin-bottom:18px;box-shadow:0 6px 18px #213b7405}article{color:white;background:radial-gradient(circle at 92% 135%,transparent 105px,#ffffff14 106px 145px,transparent 146px 180px,#ffffff0d 181px 228px,transparent 229px),linear-gradient(115deg,#122e63,#315bcb);border:0;padding:28px}article small{color:#d4e4ff}article b{font-size:32px;display:block}article .flex{gap:9%;row-gap:12px}button,input,select{font:inherit;padding:9px 15px;border:1px solid #d8e1f0;border-radius:10px;background:#fff;color:inherit;max-width:100%}button{cursor:pointer;font-weight:600;color:#254984}button:hover{background:#edf3ff}.primary,nav .on{background:#285bea;color:white;border-color:#285bea}.primary:hover{background:#184acb}input:not([type=checkbox]){display:block;width:100%;margin:5px 0 14px}input[type=checkbox]{accent-color:#285bea;width:17px;height:17px;vertical-align:middle}label{display:block;font-size:14px}.row{border-top:1px solid #ecf0f6;padding:15px 0}.row:last-child{padding-bottom:0}.grid{display:grid;grid-template-columns:1.25fr 1fr;gap:18px}.grid>*{min-width:0}nav{margin-bottom:18px}nav button{border:0;background:transparent}span{display:inline-block;padding:3px 10px;font-size:13px;border-radius:7px;color:#145e55;background:#dff6f0}.warn{color:#945115;background:#fff0d9}form.login{max-width:420px;margin:7vh auto}form.login button{width:100%;margin-top:10px}.fields{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.meter{height:8px;background:#ffffff36;border-radius:5px;margin:13px 0}.meter div{height:100%;background:#65ead0;border-radius:5px}footer{padding:8px 0 35px;color:#647790;font-size:13px}#msg{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#172a46;color:white;border-radius:12px;padding:12px 20px;z-index:2}#msg:empty{display:none}a{color:#285bea}b,code{overflow-wrap:anywhere}button:disabled{opacity:.45;cursor:default}@media(max-width:760px){.subline>div{width:100%}.subline input{flex-basis:100%!important}.subline .primary{flex:1}.grid{display:block}section,article{padding:17px}article b{font-size:23px}.row{gap:8px}button,nav button{padding:8px 10px}nav{gap:4px}h1{font-size:23px}header{gap:6px}strong{font-size:18px}.fields input{padding:7px}#msg{width:90%}}
-#smtpForm select,#poolRoot textarea,#poolRoot label select{display:block;width:100%;margin:6px 0 12px;border:1px solid #d8e1f0;border-radius:10px;background:white;color:inherit;padding:9px;font:inherit;resize:vertical}
+.remark textarea,#smtpForm select,#poolRoot textarea,#poolRoot label select{display:block;width:100%;margin:6px 0 12px;border:1px solid #d8e1f0;border-radius:10px;background:white;color:inherit;padding:9px;font:inherit;resize:vertical}
 #poolRoot textarea{font:14px/1.65 Consolas,monospace}#poolRoot .grid{align-items:start;grid-template-columns:1fr 1fr}
 #poolRoot .fields>*{min-width:0}#poolRoot h2{margin:0 0 8px}#poolRoot .flex{margin:6px 0 12px}
 #poolRoot code{background:#eff5ff;color:#224597;padding:6px 10px;border-radius:8px}
 #poolRoot table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}#poolRoot td,#poolRoot th{text-align:left;padding:9px;border-bottom:1px solid #e2e8f2}
 #poolRoot [hidden]{display:none}#poolRoot select{min-width:0}#poolRoot input[type=checkbox]{width:auto;margin:0}
 @media(max-width:580px){#poolRoot .fields{grid-template-columns:1fr 1fr}#poolRoot .fields label:first-child{grid-column:1/-1}#choosePool{flex-basis:100%!important}}
+.userRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;row-gap:4px}
+.userRow>button{margin-top:4px}
+.remark{grid-column:1/-1;min-width:0;font-size:14px}
+.remark summary{cursor:pointer;color:#2852aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.remark summary small{margin-left:8px}
+.remark[open] summary small{display:none}
+.remark form{margin-top:8px}
+.remark textarea{resize:vertical;min-height:80px}
+.remark .flex{gap:8px}
+.remark button{font-size:14px;padding:6px 12px}
 #nameHint{display:block;margin-top:10px;padding:10px 12px;border-radius:9px;background:#edf3ff;color:#1c459b;font-size:14px}
+.settingsActions{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;margin-top:16px}
+.settingsActions button{padding-inline:6px}
+#registration label{margin-bottom:8px}
+#registration input{margin:0 6px 2px 0}
+#registration small,#invites small{display:block}
+#invites form{margin-top:20px;padding-top:16px;border-top:1px solid #e2e8f2}
+#invites input{margin-bottom:8px}
+#invites .settingsActions{margin-top:12px}
+#updates .settingsActions{max-width:360px}
+#updateStatus{margin-top:14px;overflow-wrap:anywhere}
+@media(max-width:480px){#account{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-left:0}#account button{font-size:14px}nav button{font-size:14px;padding-inline:7px}.settingsActions{gap:6px}.settingsActions button{font-size:14px}}
 </style><header><strong><i>S</i>SuperLink</strong><span class="warn">__VERSION__</span><div id="account" class="push"></div></header><main><div id="app"></div><footer>SuperLink · 用量含上传与下载 · 客户端首次更新订阅时自动登记。</footer></main><div id="msg" role="status"></div>
 <script src="/cdn.js"></script>
 <script>
@@ -43,6 +64,14 @@ async function api(Action,data={}){
  }
  const state=await r.json()
  if(!current())return
+ if(Action==='setRemark'&&me==='admin'&&state.me===me&&db.Users[data.Name]){
+  const u=db.Users[data.Name]
+  u.AdminRemark=state.db.Users[data.Name].AdminRemark
+  const box=$('remark-'+data.Name)
+  if(box)box.outerHTML=remarkEditor(u)
+  note(u.AdminRemark?'备注已保存':'备注已清空')
+  return true
+ }
  const expired=Action==='state'&&me&&!state.me
  if(state.me!==me){selected='demo';reg=false;tab=0}
  ;({smtp={},panels:sources={},cdnCount,db,me,mailReady,sender}=state)
@@ -120,17 +149,28 @@ function openPassword(reset){
  $('app').innerHTML=passwordForm(reset)
  $('app').querySelector('input').focus()
 }
-async function savePassword(form,reset){
+function openAdminRename(){
+ $('account').innerHTML=''
+ $('app').innerHTML=`<form class="login" onsubmit="event.preventDefault();savePassword(this,false,true)"><section>
+ <h1>修改管理员用户名</h1>
+ <p>当前用户名为 ${esc(db.AdminName)}。保存后所有管理员会话将退出，请用新用户名和原密码重新登录。</p>
+ <label>新用户名<input name="Name" required pattern="[A-Za-z]{2,24}" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="2–24 个英文字母"></label>
+ <label>当前密码<input type="password" name="Password" required autocomplete="current-password"></label>
+ <button class="primary" type="submit">保存新用户名</button>
+ <button type="button" onclick="draw()">取消</button></section></form>`
+ $('app').querySelector('input').focus()
+}
+async function savePassword(form,reset,rename=false){
  const data=Object.fromEntries(new FormData(form))
  if(data.NewPassword!==data.Confirm)return note('两次输入的新密码不一致')
  delete data.Confirm
  const button=form.querySelector('[type=submit]')
  button.disabled=true
  try{
-  const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,Actor:me,Action:reset?'resetPassword':'changePassword'})})
+  const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,Actor:me,Action:reset?'resetPassword':rename?'adminRename':me==='admin'?'adminPassword':'changePassword'})})
   if(!r.ok)return responseError(r)
-  me='';reg=false;db.Users={};draw()
-  note('密码已更新，请使用新密码登录')
+  signedOut()
+  note(rename?'用户名已更新，请用新用户名和原密码登录':'密码已更新，请使用新密码登录')
  }catch{note('未能确认保存结果，请刷新页面后重试')}finally{button.disabled=false}
 }
 function registrationLabel(){
@@ -167,49 +207,84 @@ function smtpForm(){
  <p>测试邮件会发给发件邮箱。发送成功后才替换原配置，注册方式保持不变。</p>
  <button class="primary">测试并保存</button></form></section>`
 }
-async function checkUpdate(btn){
- btn.disabled=true
- async function request(action,payload={}){
-  const res=await fetch('/api/v1/update/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
-  if(!res.ok)throw Error(await res.text())
-  return res
- }
+function updateSettings(){
+ return `<section id="updates"><h2>系统更新</h2>
+ <div class="row"><b>当前版本</b><span>__VERSION__</span></div>
+ <div class="row"><b>GitHub 正式版</b><span class="warn" id="latestVersion">待检查</span></div>
+ <p id="updateStatus" role="status">先检查是否有新版本，确认后才会下载并安装。</p>
+ <div class="settingsActions">
+ <button class="primary" id="checkUpdate" onclick="runUpdate(false)">检查更新</button>
+ <button id="applyUpdate" disabled onclick="runUpdate(true)">立即更新</button></div>
+ <div class="row" style="margin-top:20px"><small>更新前请备份数据。安装后服务将短暂重启，需要重新登录。</small></div></section>`
+}
+async function runUpdate(apply){
+ const check=$('checkUpdate'),install=$('applyUpdate'),status=$('updateStatus'),latest=$('latestVersion')
+ if(check.disabled||apply&&install.disabled)return
+ const tag=latest.textContent
+ if(apply&&!confirm('将 SuperLink 更新至 '+tag+'？更新会替换当前程序并重启服务，请确认已备份数据。'))return
+ check.disabled=install.disabled=true
+ install.className=''
+ if(!apply){latest.textContent='检查中';latest.className='warn'}
+ status.textContent=apply?'正在下载并校验更新包，请稍候…':'正在检查 GitHub 正式版…'
+ let restarting=false
  try{
-  note('正在检查 GitHub 正式版…')
-  const v=await (await request('check')).json()
-  if(!v.available)return note('当前已是最新稳定版 '+v.current)
-  if(!confirm('将 SuperLink 从 '+v.current+' 更新至 '+v.latest+'，服务会短暂重启。确定继续？'))return
-  note('正在下载并验证更新包…')
-  note(await (await request('apply',{Tag:v.latest})).text())
-  setTimeout(()=>location.reload(),6000)
- }catch(e){note(e.message)}finally{btn.disabled=false}
+  const r=await fetch('/api/v1/update/'+(apply?'apply':'check'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(apply?{Tag:tag}:{})})
+  if(!r.ok){
+   if(r.status===403&&status.isConnected)return responseError(r)
+   throw Error((await r.text()).trim()||'请求失败')
+  }
+  if(apply){
+   status.textContent=await r.text()
+   restarting=true
+   setTimeout(()=>location.reload(),6000)
+   return
+  }
+  const v=await r.json()
+  latest.textContent=v.latest
+  latest.className=''
+  status.textContent=v.available?'发现新版本 '+v.latest+'，可点击「立即更新」。':'当前没有可用更新。'
+  install.disabled=!v.available
+  install.className=v.available?'primary':''
+ }catch(e){
+  if(!apply)latest.textContent='检查失败'
+  status.textContent=e.message+'。请重新检查更新。'
+ }finally{
+  check.disabled=restarting
+  check.className=install.disabled?'primary':''
+ }
 }
 function inviteSettings(){
- return `<label>当前邀请码<input id="adminInvite" type="password" readonly autocomplete="off" value="${esc(db.Invite)}"></label>
- <div class="flex"><button type="button" onclick="const field=$('adminInvite');field.type=field.type==='password'?'text':'password';this.textContent=field.type==='password'?'显示邀请码':'隐藏邀请码'">显示邀请码</button>
- <button type="button" onclick="copy(db.Invite)">复制邀请码</button>
- <button type="button" onclick="if(confirm('重新生成后，原邀请码立即失效。确定继续？'))api('rotateInvite')">重新生成邀请码</button></div>`
+ return `<section id="invites"><h2>邀请码管理　<span class="${db.NoInvite?'warn':''}">${db.NoInvite?'未启用':'已启用'}</span></h2>
+ <label>当前邀请码<input id="adminInvite" type="password" readonly autocomplete="off" value="${esc(db.Invite)}"></label>
+ <div class="settingsActions">
+ <button type="button" onclick="const field=$('adminInvite');field.type=field.type==='password'?'text':'password';this.textContent=field.type==='password'?'显示':'隐藏'">显示</button>
+ <button type="button" onclick="copy(db.Invite)">复制</button>
+ <button type="button" onclick="if(confirm('重新生成后，原邀请码立即失效。确定继续？'))api('rotateInvite')">随机生成</button></div>
+ <form onsubmit="event.preventDefault();if(confirm('保存后原邀请码立即失效，已注册账号不受影响。确定保存？'))api('setInvite',{Invite:this.elements.Invite.value})">
+ <label>自定义邀请码<input name="Invite" required autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="输入新邀请码" aria-describedby="inviteHint"></label>
+ <small id="inviteHint">12–64 个字符，区分大小写。可用中文、字母、数字和符号，不能含空格。</small>
+ <div class="settingsActions"><button class="primary" type="submit">保存自定义邀请码</button></div></form></section>`
 }
 function registrationSettings(){
- return `<div><section><h2>注册方式</h2>
- <label><input type="checkbox" id="needInvite" ${db.NoInvite?'':'checked'}> 注册需要邀请码</label>
- <label><input type="checkbox" id="needEmail" ${db.VerifyEmail?'checked':''} ${!mailReady&&!db.VerifyEmail?'disabled':''}> 注册需要邮箱验证码</label>
- <p>当前生效　${registrationLabel()}。仅影响新账号。${mailReady?'':'配置发件邮箱后可开启邮箱验证。'}</p>
- <button class="primary" onclick="saveRegistration()">保存注册方式</button>
- ${db.NoInvite?'':inviteSettings()} <button onclick="copy(location.origin+'/')">复制用户入口</button> <button type="button" onclick="checkUpdate(this)">检查更新</button></section>
- ${smtpForm()}</div>`
+ return `<div class="grid"><div><section id="registration"><h2>注册方式</h2>
+ <label><input type="checkbox" id="needInvite" ${db.NoInvite?'':'checked'}>注册需要邀请码</label>
+ <label><input type="checkbox" id="needEmail" ${db.VerifyEmail?'checked':''} ${!mailReady&&!db.VerifyEmail?'disabled':''}>注册需要邮箱验证码</label>
+ <small>当前生效　${registrationLabel()}。仅影响新账号。${mailReady?'':'配置发件邮箱后可开启邮箱验证。'}</small>
+ <div class="settingsActions"><button class="primary" onclick="saveRegistration()">保存注册方式</button>
+ <button onclick="copy(location.origin+'/')">复制用户入口</button></div></section>
+ ${inviteSettings()}</div><div>${editor(db.Default)}${smtpForm()}</div></div>`
 }
 
 function draw(){
  ++panelSyncRun
  document.querySelector('footer').innerText=me?'双向流量合计，刷新查看。客户端首次更新订阅时自动登记。':'SuperLink · '+registrationLabel()
- $('account').innerHTML=me?`${esc(me)}　${me!=='admin'&&me!=='demo'?'<button onclick="toggleRename()" aria-controls="renameBox" aria-expanded="false" id="renameButton">修改用户名</button> <button onclick="openPassword(false)">修改密码</button> ':''}<button onclick="api('logout')">退出</button>`:`<a href="${adminPage?'/':'/admin'}">${adminPage?'用户登录':'管理入口'}</a>`
- if(!me){$('app').innerHTML=`<form class="login" onsubmit="event.preventDefault();api(reg?'register':'login',Object.fromEntries(new FormData(this)))"><section><h1>${reg?'创建账号':adminPage?'管理后台':'用户中心'}</h1><p>${reg?'注册后自动分配默认线路':'登录以管理你的订阅和线路'}</p><label>账号<input name="Name" required autocomplete="username" value="${adminPage?'admin':''}" ${reg?'pattern="[A-Za-z]{2,24}" title="请使用真实名字的拼音，仅限 2–24 个英文字母" placeholder="例如 zhangsan" aria-describedby="nameHint" autocapitalize="none" spellcheck="false"':''}></label>${reg?'<small id="nameHint">请使用真实名字的拼音，仅限 2–24 个英文字母。</small>':''}<label>密码<input type="password" required name="Password" placeholder="请输入密码" autocomplete="${reg?'new':'current'}-password"></label>${reg?'<small>数字、大小写字母和特殊字符可自由组合，无需混用。建议至少 12 位，最长 72 字节。</small>'+emailFields():''}<button class="primary">${reg?'注册并登录':'登录'}</button>${adminPage?'':`<button type="button" onclick="reg=!reg;draw()">${reg?'已有账号，返回登录':'注册账号'}</button>`}${!adminPage&&!reg?'<button type="button" onclick="openPassword(true)">忘记密码？</button><small id="nameHint"><b>新用户注册</b>　请使用真实名字的拼音，仅限 2–24 个英文字母。例如，张三填写 zhangsan。</small>':''}</section></form>`;return}
+ $('account').innerHTML=me?`${esc(me==='admin'?db.AdminName:me)}　${me==='admin'?'<button onclick="openAdminRename()">修改用户名</button> <button onclick="openPassword(false)">修改密码</button> ':me!=='demo'?'<button onclick="toggleRename()" aria-controls="renameBox" aria-expanded="false" id="renameButton">修改用户名</button> <button onclick="openPassword(false)">修改密码</button> ':''}<button onclick="api('logout')">退出</button>`:`<a href="${adminPage?'/':'/admin'}">${adminPage?'用户登录':'管理入口'}</a>`
+ if(!me){$('app').innerHTML=`<form class="login" onsubmit="event.preventDefault();api(reg?'register':'login',Object.fromEntries(new FormData(this)))"><section><h1>${reg?'创建账号':adminPage?'管理后台':'用户中心'}</h1><p>${reg?'注册后自动分配默认线路':'登录以管理你的订阅和线路'}</p><label>账号<input name="Name" required autocomplete="username" ${adminPage?'placeholder="管理员用户名"':''} ${reg?'pattern="[A-Za-z]{2,24}" title="请使用真实名字的拼音，仅限 2–24 个英文字母" placeholder="例如 zhangsan" aria-describedby="nameHint" autocapitalize="none" spellcheck="false"':''}></label>${reg?'<small id="nameHint">请使用真实名字的拼音，仅限 2–24 个英文字母。</small>':''}<label>密码<input type="password" required name="Password" placeholder="请输入密码" autocomplete="${reg?'new':'current'}-password"></label>${reg?'<small>数字、大小写字母和特殊字符可自由组合，无需混用。建议至少 12 位，最长 72 字节。</small>'+emailFields():''}<button class="primary">${reg?'注册并登录':'登录'}</button>${adminPage?'':`<button type="button" onclick="reg=!reg;draw()">${reg?'已有账号，返回登录':'注册账号'}</button>`}${!adminPage&&!reg?'<button type="button" onclick="openPassword(true)">忘记密码？</button><small id="nameHint"><b>新用户注册</b>　请使用真实名字的拼音，仅限 2–24 个英文字母。例如，张三填写 zhangsan。</small>':''}</section></form>`;return}
  if(me=='demo'){$('app').innerHTML='<section>原演示账户不下发真实节点。请退出后注册新账号。</section>';return}
  if(me!='admin'){user(db.Users[me]);return}
  let users=Object.values(db.Users).filter(x=>x.Name!='demo'),u=users.find(x=>x.Name==selected)||users[0];selected=u?.Name
- $('app').innerHTML=`<article><h1>订阅管理</h1><div class="flex">${[['注册用户',users.length],['已登记设备',users.reduce((s,v)=>s+count(v),0)],['已用流量',users.reduce((s,v)=>s+v.Used,0).toFixed(1)+' GB'],['落地线路',Object.values(sources).reduce((n,v)=>n+(v.Routes?.length||0),0)]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div></article><nav>${['用户与权限','注册默认值','线路与 CDN','VPS 管理'].map((v,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};draw()">${v}</button>`).join('')}<button class="push" onclick="api('state')">刷新</button></nav>`+
- (tab==0?`<div class="grid"><div><section><h2>用户列表</h2>${users.map(v=>`<div class="row"><div><b>${esc(v.Name)}</b>　${badge(v)}<br><small>${emailStatus(v)} · ${routes(v.Plan).map(esc).join(' / ')} · ${+v.Used.toFixed(6)} / ${v.Plan.GB} GB · ${count(v)}/${v.Plan.Max} 台</small></div><button class="push ${v==u?'primary':''}" data-name="${esc(v.Name)}" onclick="selected=this.dataset.name;draw()">管理</button></div>`).join('')}</section>${u?devices(u,true):' '}</div>${u?editor(u.Plan,u):'<section>请在注册默认值中配置发件邮箱和注册方式。</section>'}</div>`:tab==1?`<div class="grid">${editor(db.Default)}${registrationSettings()}</div>`:tab===3?panelList():`<div id="poolRoot"><section>正在加载优选 IP 方案…</section></div>`)
+ $('app').innerHTML=`<article><h1>订阅管理</h1><div class="flex">${[['注册用户',users.length],['已登记设备',users.reduce((s,v)=>s+count(v),0)],['已用流量',users.reduce((s,v)=>s+v.Used,0).toFixed(1)+' GB'],['落地线路',Object.values(sources).reduce((n,v)=>n+(v.Routes?.length||0),0)]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div></article><nav>${['用户与权限','注册默认值','线路与 CDN','VPS 管理','系统更新'].map((v,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};draw()">${v}</button>`).join('')}<button class="push" onclick="api('state')">刷新</button></nav>`+
+ (tab==0?`<div class="grid"><div><section><h2>用户列表</h2>${users.map(v=>`<div class="row userRow"><div><b>${esc(v.Name)}</b>　${badge(v)}<br><small>${emailStatus(v)} · ${routes(v.Plan).map(esc).join(' / ')} · ${+v.Used.toFixed(6)} / ${v.Plan.GB} GB · ${count(v)}/${v.Plan.Max} 台</small></div><button class="push ${v==u?'primary':''}" data-name="${esc(v.Name)}" onclick="selected=this.dataset.name;draw()">管理</button>${remarkEditor(v)}</div>`).join('')}</section>${u?devices(u,true):' '}</div>${u?editor(u.Plan,u):'<section>请在注册默认值中配置发件邮箱和注册方式。</section>'}</div>`:tab==1?registrationSettings():tab===4?updateSettings():tab===3?panelList():`<div id="poolRoot"><section>正在加载优选 IP 方案…</section></div>`)
  if(tab===2)openPools()
 }
 function panelInfo(){
@@ -288,6 +363,17 @@ function editor(p,u){
  }).join('')
  const missing=[p.TW?'192-台湾':'',p.US?'192-加州':'',...extras].filter(n=>n&&!shown.has(n))
  return `<section><h2>${u?esc(u.Name)+' 的权限':'新用户默认权限'}</h2><div class="fields">${['GB','Max','Days'].map((k,i)=>`<label>${['流量 GB','设备数','周期 / 天'][i]}<input id="${k}" type="number" min="1" max="${[9999,20,3650][i]}" required value="${p[k]}"></label>`).join('')}</div>${panels}${missing.length?`<div class="row"><span class="warn">线路不可用，可取消勾选</span>${missing.map(n=>route(n,n)).join('')}</div>`:''}<div class="row">${check('R','Reality')}${check('H','HY2')}${check('X','XHTTP')}${check('CDN','CDN')}</div>${u?`<label>实测用量 GB<input readonly id="used" type="number" min="0" value="${u.Used}"></label><label><input id="off" type="checkbox" ${u.Off?'checked':''}> 停用账户　·　${date(u)} 到期</label><p><small>周期修改在下次续期生效</small></p>${emailEditor(u)}`:''}<div class="flex"><button class="primary" onclick="savePlan()">保存设置</button>${u?`<button onclick="if(confirm('从今天起按已保存的周期续期，清零截至最后一次同步已入账的流量。尚未同步的流量将计入新周期。确定继续？'))api('renew',{Name:selected})">续期并清零</button><button type="button" style="color:#b42318" data-name="${esc(u.Name)}" onclick="deleteUser(this.dataset.name)">删除账号</button>`:''}</div></section>`}
+function remarkEditor(u){
+ const text=esc(u.AdminRemark||'')
+ return `<details class="remark" id="remark-${esc(u.Name)}">
+ <summary>${text?'编辑备注<small>'+text+'</small>':'添加备注'}</summary>
+ <form data-name="${esc(u.Name)}" onsubmit="event.preventDefault();api('setRemark',{Name:this.dataset.name,AdminRemark:this.elements.AdminRemark.value})">
+ <label>仅管理员可见 · 最多 300 个字符<textarea name="AdminRemark" rows="3" placeholder="输入备注信息" oninput="this.setCustomValidity([...this.value.trim()].length>300?'备注不能超过 300 个字符':'')">${text}</textarea></label>
+ <div class="flex"><button type="submit" class="primary">保存备注</button>
+ ${text?`<button type="button" onclick="if(confirm('确定清空该用户的备注？'))api('setRemark',{Name:this.form.dataset.name,AdminRemark:''})">清空备注</button>`:''}
+ <button type="button" onclick="this.form.reset();this.form.elements.AdminRemark.setCustomValidity('');this.closest('details').open=false">取消</button></div>
+ </form></details>`
+}
 function emailEditor(u){
  return `<form data-name="${esc(u.Name)}" onsubmit="event.preventDefault();api('setEmail',{Name:this.dataset.name,TargetEmail:this.elements.TargetEmail.value})">
  <label>绑定邮箱<input name="TargetEmail" type="email" required maxlength="254" autocomplete="off" value="${esc(u.Email||'')}"></label>

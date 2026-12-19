@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/rand"
 	_ "embed"
 	"net"
@@ -19,6 +20,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"sync"
 	"time"
@@ -41,6 +43,7 @@ type User struct {
 	PanelBase   map[string]int64
 	SyncID      string `json:",omitempty"`
 	Email       string `json:",omitempty"`
+	AdminRemark string `json:",omitempty"`
 	Sub         string
 	Auto        map[string]bool `json:",omitempty"`
 	Total, Base int64
@@ -63,6 +66,7 @@ type DB struct {
 	Default       Plan
 	Users         map[string]*User
 	Invite, Admin string
+	AdminName     string `json:",omitempty"`
 	Edge          int
 }
 type Request struct {
@@ -72,6 +76,7 @@ type Request struct {
 	Email, Code, Auth                     string
 	NewPassword                           string
 	TargetEmail                           *string
+	AdminRemark                           *string
 	NoInvite                              *bool
 	Action, Name, Password, Invite, Token string
 	Plan                                  Plan
@@ -81,6 +86,7 @@ type Request struct {
 var lock sync.Mutex
 var sessions = map[string]string{}
 var valid = regexp.MustCompile("^[a-zA-Z0-9_一-龥-]{2,24}$")
+var customInvite = regexp.MustCompile(`^[\p{L}\p{N}\p{P}\p{S}]{12,64}$`)
 var registrationName = regexp.MustCompile("^[A-Za-z]{2,24}$")
 
 type passwordFailure struct {
@@ -186,6 +192,13 @@ func forgetSession(r *http.Request) {
 	}
 }
 
+func revokeSessions(account string) {
+	for id, name := range sessions {
+		if name == account {
+			delete(sessions, id)
+		}
+	}
+}
 func requireAdmin(w http.ResponseWriter, r *http.Request) bool {
 	switch sessionName(r) {
 	case "admin":
@@ -265,15 +278,16 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		fail("数据不可用")
 		return
 	}
+	adminName := cmp.Or(d.AdminName, "admin")
 	if me != "" && me != "admin" && d.Users[me] == nil {
 		forgetSession(r)
 		me = ""
 	}
 	switch q.Action {
-	case "inviteMode", "deleteUser", "default", "edit", "renew", "rotateInvite", "setEmail":
+	case "adminRename", "adminPassword", "inviteMode", "deleteUser", "default", "edit", "renew", "setInvite", "rotateInvite", "setEmail", "setRemark":
 		if me != "admin" {
 			status := http.StatusBadRequest
-			if q.Action == "rotateInvite" || q.Action == "setEmail" {
+			if q.Action == "setInvite" || q.Action == "rotateInvite" || q.Action == "setEmail" || q.Action == "setRemark" {
 				status = http.StatusForbidden
 			}
 			message := "需要管理员权限"
@@ -290,7 +304,7 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if q.Action == "register" || q.Action == "rename" {
-		if !registrationName.MatchString(q.Name) || strings.EqualFold(q.Name, "admin") || strings.EqualFold(q.Name, "demo") {
+		if !registrationName.MatchString(q.Name) || strings.EqualFold(q.Name, adminName) || strings.EqualFold(q.Name, "admin") || strings.EqualFold(q.Name, "demo") {
 			fail("请使用真实名字的拼音，限 2–24 个英文字母，不能使用系统保留名称")
 			return
 		}
@@ -332,8 +346,10 @@ func serve(w http.ResponseWriter, r *http.Request) {
 			}
 		} else {
 			h := d.Admin
-			if q.Name != "admin" {
-				if d.Users[q.Name] == nil {
+			if q.Name == adminName {
+				q.Name = "admin" // Sessions use a stable role even after a login rename.
+			} else {
+				if q.Name == "admin" || d.Users[q.Name] == nil {
 					fail("登录失败")
 					return
 				}
@@ -350,6 +366,31 @@ func serve(w http.ResponseWriter, r *http.Request) {
 	var oldResetKey string
 	switch q.Action {
 	case "state", "logout", "register", "login":
+	case "adminRename", "adminPassword":
+		if !verifyPassword(w, "admin", d.Admin, q.Password, "当前密码不正确") {
+			return
+		}
+		if q.Action == "adminRename" {
+			if !registrationName.MatchString(q.Name) || strings.EqualFold(q.Name, "demo") || q.Name == adminName || d.nameTaken(q.Name, "") {
+				fail("请使用未占用的 2–24 个英文字母作为新用户名")
+				return
+			}
+			d.AdminName = q.Name
+		} else {
+			if q.NewPassword == "" || len(q.NewPassword) > 72 {
+				fail("新密码不能为空，最长 72 字节")
+				return
+			}
+			d.Admin = hash(q.NewPassword)
+		}
+		if save(d) != nil {
+			fail("管理员账号保存失败，请重试")
+			return
+		}
+		revokeSessions("admin")
+		expireSessionCookie(w)
+		w.WriteHeader(204)
+		return
 	case "changePassword", "resetPassword":
 		if q.NewPassword == "" || len(q.NewPassword) > 72 {
 			fail("新密码不能为空，最长 72 字节")
@@ -377,11 +418,7 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		}
 		delete(passwordFailures, strings.ToLower(u.Name))
 		delete(pending, u.resetKey())
-		for id, name := range sessions {
-			if name == u.Name {
-				delete(sessions, id)
-			}
-		}
+		revokeSessions(u.Name)
 		if me == u.Name {
 			expireSessionCookie(w)
 		}
@@ -404,11 +441,31 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		delete(d.Users, me)
 		u.Name = q.Name
 		d.Users[q.Name] = u
-	case "rotateInvite", "setEmail":
-		if q.Action == "rotateInvite" {
-			d.Invite = key()[:24]
-			break
+	case "setInvite":
+		if !customInvite.MatchString(q.Invite) {
+			fail("邀请码需为 12–64 个字符，可用中文、字母、数字和符号，不能含空格")
+			return
 		}
+		if q.Invite == d.Invite {
+			fail("新邀请码与当前邀请码相同")
+			return
+		}
+		d.Invite = q.Invite
+	case "rotateInvite":
+		d.Invite = key()[:24]
+	case "setRemark":
+		v := d.Users[q.Name]
+		if v == nil || q.Name == "demo" || q.AdminRemark == nil {
+			fail("请选择个人账号并提交备注")
+			return
+		}
+		remark := strings.TrimSpace(*q.AdminRemark)
+		if utf8.RuneCountInString(remark) > 300 {
+			fail("备注不能超过 300 个字符")
+			return
+		}
+		v.AdminRemark = remark
+	case "setEmail":
 		v := d.Users[q.Name]
 		if v == nil || q.Name == "admin" || q.Name == "demo" || q.TargetEmail == nil {
 			fail("请选择个人账号并填写目标邮箱")
@@ -562,15 +619,19 @@ func serve(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if q.Action != "state" && q.Action != "login" && q.Action != "logout" {
+	if q.Action != "state" && q.Action != "login" && q.Action != "logout" && q.Action != "setRemark" {
 		notify()
 	}
 	w.Header().Set("Content-Type", "application/json")
 	if !admin {
 		d = DB{NoInvite: d.NoInvite, VerifyEmail: d.VerifyEmail, Users: map[string]*User{}}
 		if u != nil {
+			u.AdminRemark = ""
 			d.Users[me] = u
 		}
+	}
+	if admin {
+		d.AdminName = adminName
 	}
 	d.Admin = ""
 	for _, v := range d.Users {
