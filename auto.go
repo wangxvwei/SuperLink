@@ -243,6 +243,10 @@ func subscription(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return nil, nil
 		}
+		if !personal && user.Paused[code] {
+			http.Error(w, "device disabled", 403)
+			return nil, nil
+		}
 		if r.Method == "HEAD" || personal && (r.Header.Get("Sec-Fetch-Dest") == "document" || strings.Contains(r.Header.Get("Accept"), "text/html")) {
 			if r.Method != "HEAD" {
 				w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -278,6 +282,10 @@ func subscription(w http.ResponseWriter, r *http.Request) {
 					return nil, nil
 				}
 			}
+		}
+		if user.Paused[token] {
+			http.Error(w, "device disabled", 403)
+			return nil, nil
 		}
 		// Reserve a legacy slot on first use. Upgrade a matching client only
 		// when its HWID is not already assigned to another device.
@@ -324,7 +332,9 @@ func subscription(w http.ResponseWriter, r *http.Request) {
 			name := subscriptionName(user)
 			w.Header().Set("Profile-Title", "base64:"+base64.StdEncoding.EncodeToString([]byte(name)))
 			w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
-			w.Write(body)
+			if _, err := w.Write(body); err == nil {
+				recordFetch(r, user, token)
+			}
 			return
 		}
 		if time.Now().After(end) {

@@ -56,8 +56,11 @@ type User struct {
 	Until       int64
 	Off         bool
 	Devices     map[string]string
-	Hash        string `json:",omitempty"`
-	LegacyUsage bool   `json:",omitempty"` // Response only, no per-device renewal snapshot.
+	Fetch       map[string]FetchInfo `json:",omitempty"`
+	Paused      map[string]bool      `json:",omitempty"`
+	Presence    map[string]Presence  `json:",omitempty"` // Response only.
+	Hash        string               `json:",omitempty"`
+	LegacyUsage bool                 `json:",omitempty"` // Response only, no per-device renewal snapshot.
 }
 type DB struct {
 	VerifyEmail   bool
@@ -284,7 +287,7 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		me = ""
 	}
 	switch q.Action {
-	case "adminRename", "adminPassword", "inviteMode", "deleteUser", "default", "edit", "renew", "setInvite", "rotateInvite", "setEmail", "setRemark":
+	case "pauseDevice", "resumeDevice", "adminRename", "adminPassword", "inviteMode", "deleteUser", "default", "edit", "renew", "setInvite", "rotateInvite", "setEmail", "setRemark":
 		if me != "admin" {
 			status := http.StatusBadRequest
 			if q.Action == "setInvite" || q.Action == "rotateInvite" || q.Action == "setEmail" || q.Action == "setRemark" {
@@ -562,7 +565,7 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		for t := range u.Devices {
 			u.Auto[t] = true
 		}
-	case "drop":
+	case "drop", "pauseDevice", "resumeDevice":
 		if admin {
 			u = d.Users[q.Name]
 		} else if q.Name != "" && q.Name != me {
@@ -573,6 +576,27 @@ func serve(w http.ResponseWriter, r *http.Request) {
 			fail("未找到设备")
 			return
 		}
+		if q.Action != "drop" {
+			if q.Action == "pauseDevice" {
+				if u.Paused == nil {
+					u.Paused = map[string]bool{}
+				}
+				u.Paused[q.Token] = true
+				delete(u.Links, q.Token)
+				for _, m := range u.PanelLinks {
+					delete(m, q.Token)
+				}
+			} else {
+				delete(u.Paused, q.Token)
+			}
+			break
+		}
+		if !admin && u.Paused[q.Token] {
+			fail("此设备已由管理员停用")
+			return
+		}
+		delete(u.Paused, q.Token)
+		delete(u.Fetch, q.Token)
 		delete(u.Auto, q.Token)
 		delete(u.Devices, q.Token)
 		for _, m := range u.PanelLinks {
@@ -643,8 +667,16 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		if v.PanelBase != nil || v.Usage == nil {
 			v.Usage = map[string]int64{}
 		}
+		v.Presence = map[string]Presence{}
+		if !admin {
+			for t, f := range v.Fetch {
+				f.IP = ""
+				v.Fetch[t] = f
+			}
+		}
 		for t := range v.Devices {
-			if v.ready(t) {
+			v.Presence[t] = v.presence(t, admin, time.Now().Unix())
+			if !v.Paused[t] && v.ready(t) {
 				v.Links[t] = nil
 			} else {
 				delete(v.Links, t)
@@ -752,6 +784,8 @@ func main() {
 			log.Fatal(err)
 		}
 	}
+	loadProxy()
+	go activityWorker()
 	go panelWorker()
 	go scheduleCDN()
 	log.Fatal(s.Serve(ln))

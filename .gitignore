@@ -7,6 +7,7 @@
 !/main.go
 !/sync.go
 !/auto.go
+!/activity.go
 !/panels.go
 !/mail.go
 !/cdn.go

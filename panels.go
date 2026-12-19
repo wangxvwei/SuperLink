@@ -1034,6 +1034,9 @@ func (p Panel) publishLinks(byID map[string]*User, current map[string]panelClien
 		u.PanelLinks[p.Name] = map[string][]string{}
 		ids := p.availableIDs(u.Plan, ins)
 		for t := range u.Devices {
+			if u.Paused[t] {
+				continue
+			}
 			email := p.email(id, t)
 			c := current[email]
 			if len(ids) == 0 || !p.aligned(c, ids, u.Until*1000, u.clientLimit(email)) {
@@ -1150,7 +1153,7 @@ func (p Panel) syncRegion(list []panelClient, ins map[int]inbound) error {
 		if v == nil || !v.active() || !v.Plan.has(p.Name) {
 			return nil, nil
 		}
-		if _, exists := v.Devices[token]; !exists {
+		if _, exists := v.Devices[token]; !exists || v.Paused[token] {
 			return nil, nil
 		}
 		return v, nil

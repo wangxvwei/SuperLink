@@ -8,6 +8,13 @@
 #poolRoot table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}#poolRoot td,#poolRoot th{text-align:left;padding:9px;border-bottom:1px solid #e2e8f2}
 #poolRoot [hidden]{display:none}#poolRoot select{min-width:0}#poolRoot input[type=checkbox]{width:auto;margin:0}
 @media(max-width:580px){#poolRoot .fields{grid-template-columns:1fr 1fr}#poolRoot .fields label:first-child{grid-column:1/-1}#choosePool{flex-basis:100%!important}}
+.deviceRow{padding:16px 0;border-top:1px solid #ecf0f6;overflow-wrap:anywhere}
+.deviceRow small{display:block;line-height:1.7}
+.activityLine{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
+.onlineBadge{display:inline-flex;align-items:center;gap:5px;background:#eef2f8;color:#475569;border-radius:1em;padding:3px 9px;font-size:12px;font-weight:600}
+.onlineBadge:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.onlineBadge.live{color:#09654d;background:#def7ed}
+.onlineBadge.risk{color:#a22c17;background:#fff0e9}
 .userRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;row-gap:4px}
 .userRow>button{margin-top:4px}
 .remark{grid-column:1/-1;min-width:0;font-size:14px}
@@ -83,7 +90,7 @@ async function api(Action,data={}){
  if(state.me!==me){selected='demo';reg=false;tab=0}
  ;({smtp={},panels:sources={},cdnCount,db,me,mailReady,sender}=state)
  if(expired)return signedOut()
- draw();if(!['state','login','logout'].includes(Action))note(Action==='rename'?'用户名已改为 '+me+'，下次请用新用户名登录':Action==='resetSub'?'链接已重置，请复制新链接并在各客户端替换旧地址':Action==='deleteUser'?'账号已删除':Action==='register'?'注册成功':'设置已保存')
+ draw();if(!['state','login','logout'].includes(Action))note(Action==='pauseDevice'?'已停用，等待面板同步下线':Action==='resumeDevice'?'已恢复，等待面板同步':Action==='drop'?'已移除，等待面板撤销凭据':Action==='rename'?'用户名已改为 '+me+'，下次请用新用户名登录':Action==='resetSub'?'链接已重置，请复制新链接并在各客户端替换旧地址':Action==='deleteUser'?'账号已删除':Action==='register'?'注册成功':'设置已保存')
  return true
  }catch(e){if(current())note('操作失败，请刷新重试');console.error(e)}}
 const copy=async t=>{try{await navigator.clipboard.writeText(t);note('已复制')}catch{prompt('请复制',t)}}
@@ -291,7 +298,7 @@ function draw(){
  if(me!='admin'){user(db.Users[me]);return}
  let users=Object.values(db.Users).filter(x=>x.Name!='demo'),u=users.find(x=>x.Name==selected)||users[0];selected=u?.Name
  $('app').innerHTML=`<article><h1>订阅管理</h1><div class="flex">${[['注册用户',users.length],['已登记设备',users.reduce((s,v)=>s+count(v),0)],['已用流量',users.reduce((s,v)=>s+v.Used,0).toFixed(1)+' GB'],['落地线路',Object.values(sources).reduce((n,v)=>n+(v.Routes?.length||0),0)]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div></article><nav>${['用户与权限','注册默认值','线路与 CDN','VPS 管理','系统更新'].map((v,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};draw()">${v}</button>`).join('')}<button class="push" onclick="api('state')">刷新</button></nav>`+
- (tab==0?`<div class="grid"><div><section><h2>用户列表</h2>${users.map(v=>`<div class="row userRow"><div><b>${esc(v.Name)}</b>　${badge(v)}<br><small>${emailStatus(v)} · ${routes(v.Plan).map(esc).join(' / ')} · ${+v.Used.toFixed(6)} / ${v.Plan.GB} GB · ${count(v)}/${v.Plan.Max} 台</small></div><button class="push ${v==u?'primary':''}" data-name="${esc(v.Name)}" onclick="selected=this.dataset.name;draw()">管理</button>${remarkEditor(v)}</div>`).join('')}</section>${u?devices(u,true):' '}</div>${u?editor(u.Plan,u):'<section>请在注册默认值中配置发件邮箱和注册方式。</section>'}</div>`:tab==1?registrationSettings():tab===4?updateSettings():tab===3?panelList():`<div id="poolRoot"><section>正在加载优选 IP 方案…</section></div>`)
+ (tab==0?`<div class="grid"><div><section><h2>用户列表</h2>${users.map(v=>`<div class="row userRow"><div><b>${esc(v.Name)}</b>　${badge(v)}<br><small>${emailStatus(v)} · ${routes(v.Plan).map(esc).join(' / ')} · ${+v.Used.toFixed(6)} / ${v.Plan.GB} GB · ${count(v)}/${v.Plan.Max} 台</small>${userActivity(v)}</div><button class="push ${v==u?'primary':''}" data-name="${esc(v.Name)}" onclick="selected=this.dataset.name;draw()">管理</button>${remarkEditor(v)}</div>`).join('')}</section>${u?devices(u,true):' '}</div>${u?editor(u.Plan,u):'<section>请在注册默认值中配置发件邮箱和注册方式。</section>'}</div>`:tab==1?registrationSettings():tab===4?updateSettings():tab===3?panelList():`<div id="poolRoot"><section>正在加载优选 IP 方案…</section></div>`)
  if(tab===2)openPools()
 }
 function panelInfo(){
@@ -403,9 +410,44 @@ function savePlan(){
 function foldCard(id,title,body){
  return `<section class="foldCard"><details id="${id}" ${$(id)?.open?'open':''}><summary><h2>${title}</h2></summary>${body}</details></section>`
 }
+const activityTime=sec=>sec?new Date(sec*1000).toLocaleString('zh-CN',{hour12:false}):'暂无记录'
+function onlineBadge(status){
+ return `<span class="onlineBadge ${status==='在线'?'live':status==='疑似共享'?'risk':''}">${esc(status)}</span>`
+}
+function userActivity(u){
+ const list=Object.values(u.Presence||{})
+ const online=list.filter(p=>p.Status==='在线').length
+ const ips=new Set(list.flatMap(p=>p.IPs||[]))
+ const partial=list.some(p=>p.Partial)
+ const status=list.some(p=>p.Shared)?'疑似共享':online?'在线':!list.length?'无设备':partial?'未知':'离线'
+ return `<div class="activityLine">${onlineBadge(status)}<small>${online} 台在线 · 近 3 分钟 IP ${partial?(ips.size?'≥ '+ips.size:'未知'):ips.size}</small></div>`
+}
+function deviceAction(button,action){
+ const {name,token}=button.dataset
+ const msg=action==='pauseDevice'?'停用此设备并通知面板下线？该设备保留名额，已有连接可能延迟断开。':action==='resumeDevice'?'恢复此设备？已有节点凭据将重新启用。':'移除后将撤销该设备的节点凭据。持有有效个人订阅链接的人仍可重新登记。确认移除？'
+ if(confirm(msg))api(action,{Name:name,Token:token})
+}
+function deviceRow(u,admin,t,n){
+ const p=u.Presence?.[t]||{}, f=u.Fetch?.[t], paused=u.Paused?.[t]
+ const attrs=`data-name="${esc(u.Name)}" data-token="${esc(t)}"`
+ const kind=u.Bound?.[t]=='hwid'?'HWID':u.Bound?.[t]?.startsWith('link')?'链接识别':u.Bound?.[t]?'客户端识别':'旧链接'
+ const allocation=paused?'已停用':u.Links&&t in u.Links?'已分配':'待同步或停用'
+ const control=(label,action)=>`<button ${attrs} onclick="deviceAction(this,'${action}')">${label}</button>`
+ return `<div class="deviceRow">
+ <div class="activityLine"><b>${esc(n)}</b>${onlineBadge(p.Status||'未知')}${admin&&p.Shared?onlineBadge('疑似共享'):''}</div>
+ <small>${allocation} · ${kind} · ${u.LegacyUsage?'历史累计':'本期'} ${((u.Usage?.[t]||0)/1e6).toFixed(3)} MB</small>
+ <small>最近订阅：${activityTime(f?.At)}${f?.Client?' · '+esc(f.Client):''}</small>
+ ${admin?`<small>订阅 IP：${esc(f?.IP||'暂无记录')}</small>
+ <small>节点来源 IP：${p.IPs?.length?p.IPs.map(esc).join('、'):p.Status==='离线'?'无在线连接':'暂无可靠数据'}${p.Partial&&p.IPs?.length?'（部分数据）':''}</small>
+ <small>面板采样：${activityTime(p.Sample)}</small>`:''}
+ <div class="activityLine">${admin?(paused?control('恢复设备','resumeDevice'):control('强制下线','pauseDevice')):''}
+ ${!admin&&!paused&&u.Bound?.[t]?.startsWith('link:')?`<button data-slot="${esc(t)}" onclick="copy(subscriptionURL(db.Users[me],'auto',db.Users[me].Bound[this.dataset.slot].slice(5)))">复制原设备链接</button>`:''}
+ ${admin||!paused?control(admin?'撤销设备':'移除','drop'):''}</div></div>`
+}
 function devices(u,admin){
  const title=`${admin?esc(u.Name)+' · ':''}已登记设备　${count(u)} / ${u.Plan.Max}`
- const body=`<p>首次更新订阅时自动登记。同一设备重新导入时，可复制原设备链接，避免多占名额。</p>${count(u)?'':'<p>还没有设备拉取订阅。</p>'}${Object.entries(u.Devices||{}).map(([t,n])=>`<div class="row"><b>${esc(n)}</b><small>${u.Links&&t in u.Links?'已分配':'待同步或停用'} · ${u.LegacyUsage?"历史累计":"本期"} ${((u.Usage?.[t]||0)/1e6).toFixed(3)} MB · ${u.Bound?.[t]?.startsWith('link')?'链接识别':u.Bound?.[t]=='hwid'?'HWID':u.Bound?.[t]?'客户端识别':'旧链接'}</small>${!admin&&u.Bound?.[t]?.startsWith('link:')?`<button data-slot="${esc(t)}" onclick="copy(subscriptionURL(db.Users[me],'auto',db.Users[me].Bound[this.dataset.slot].slice(5)))">复制原设备链接</button>`:''}<button class="push" data-name="${esc(u.Name)}" data-token="${esc(t)}" onclick="if(confirm('移除后旧节点将被撤销。持有个人订阅链接的设备下次更新时可重新登记。'))api('drop',{Name:this.dataset.name,Token:this.dataset.token})">移除</button></div>`).join('')}<div class="row"><button onclick="api('state')">更新设备与流量统计</button></div>`
+ const hint=admin?'面板约每 30 秒采样。在线设备近 3 分钟出现至少 3 个不同公网 IP 时提示疑似共享。换网、双栈或中转可能影响判断，仅作参考。':'首次更新订阅时自动登记。重新导入时可复制原设备链接，避免多占名额。'
+ const body=`<p>${hint}</p>${count(u)?'':'<p>还没有设备拉取订阅。</p>'}${Object.entries(u.Devices||{}).map(([t,n])=>deviceRow(u,admin,t,n)).join('')}<div class="row"><button onclick="api('state')">更新设备与流量统计</button></div>`
  return admin?`<section><h2>${title}</h2>${body}</section>`:foldCard('myDevices',title,body)
 }
 async function resetSub(button){
