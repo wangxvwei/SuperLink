@@ -668,7 +668,13 @@ func serve(w http.ResponseWriter, r *http.Request) {
 			v.Links[t] = nil
 		}
 		for t := range v.Bound {
-			if strings.HasPrefix(v.Bound[t], "ua:") {
+			if strings.HasPrefix(v.Bound[t], "ua:link:") {
+				if admin {
+					v.Bound[t] = "link"
+				} else {
+					v.Bound[t] = strings.TrimPrefix(v.Bound[t], "ua:")
+				}
+			} else if strings.HasPrefix(v.Bound[t], "ua:") {
 				v.Bound[t] = "client"
 			} else {
 				v.Bound[t] = "hwid"

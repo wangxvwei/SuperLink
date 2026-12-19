@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"net/http/httptest"
 	"os"
@@ -146,4 +147,71 @@ func testDir(t *testing.T) {
 			t.Error(e)
 		}
 	})
+}
+
+func TestCopiedSubscriptionDevices(t *testing.T) {
+	testDir(t)
+	sub := key()
+	u := &User{Name: "alice", Sub: sub, Plan: Plan{Max: 2, GB: 10}, Until: time.Now().Unix() + 600}
+	d := DB{Users: map[string]*User{"alice": u}}
+	batchSave(t, d)
+	get := func(path, hw string, want int) string {
+		t.Helper()
+		r := httptest.NewRequest("GET", path, nil)
+		r.Header.Set("User-Agent", "v2rayN/7.25.6")
+		r.Header.Set("X-HWID", hw)
+		// Allow allocation but skip waiting for an external panel in this test.
+		ctx, cancel := context.WithCancel(r.Context())
+		cancel()
+		w := httptest.NewRecorder()
+		serve(w, r.WithContext(ctx))
+		if w.Code != want {
+			t.Fatalf("status %d, want %d", w.Code, want)
+		}
+		return w.Body.String()
+	}
+	read := func() *User {
+		d, err := readDB()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d.Users["alice"]
+	}
+	base := "/s/" + sub
+	a, b := key()[:32], key()[:32]
+	win, mac := base+"?device="+a, base+"?format=v2rayn&device="+b
+	get(base+"?device=bad", "", 400)
+	get(win+"&device="+b, "", 400)
+	get(win, "", 200)
+	get(mac, "", 200)
+	u = read()
+	first, second := u.boundSlot("ua:link:"+a), u.boundSlot("ua:link:"+b)
+	if len(u.Devices) != 2 || first == "" || second == "" || first == second {
+		t.Fatal("identical user agents must have independent slots")
+	}
+	u.Links = map[string][]string{first: {"vless://windows"}, second: {"vless://mac"}}
+	d.Users["alice"] = u
+	batchSave(t, d)
+	one, two := get(win, "", 200), get(mac, "", 200)
+	if one == "" || two == "" || one == two || one != get(win+"&format=v2rayn", "", 200) {
+		t.Fatal("subscription data crossed devices")
+	}
+	get(base+"?device="+key()[:32], "", 403)
+	if get(mac, "hw", 200) != two || get(base+"?device="+key()[:32], "hw", 200) != two {
+		t.Fatal("HWID must reuse its slot")
+	}
+	if get(win, "", 200) != one {
+		t.Fatal("other device was changed")
+	}
+	// An existing client using the old shared address must keep its original slot.
+	delete(u.Devices, second)
+	delete(u.Bound, second)
+	delete(u.Links, second)
+	delete(u.Auto, second)
+	u.Bound[first], _ = clientFingerprint("v2rayN/7.25.6")
+	batchSave(t, d)
+	get(mac, "", 200)
+	if get(base, "", 200) != one || len(read().Devices) != 2 {
+		t.Fatal("old and new address should coexist")
+	}
 }

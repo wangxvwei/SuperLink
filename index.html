@@ -405,20 +405,31 @@ function foldCard(id,title,body){
 }
 function devices(u,admin){
  const title=`${admin?esc(u.Name)+' · ':''}已登记设备　${count(u)} / ${u.Plan.Max}`
- const body=`<p>首次更新订阅时自动登记。未提供 HWID 时按客户端和系统识别，同类设备可能共用名额。</p>${count(u)?'':'<p>还没有设备拉取订阅。</p>'}${Object.entries(u.Devices||{}).map(([t,n])=>`<div class="row"><b>${esc(n)}</b><small>${u.Links&&t in u.Links?'已分配':'待同步或停用'} · ${u.LegacyUsage?"历史累计":"本期"} ${((u.Usage?.[t]||0)/1e6).toFixed(3)} MB · ${u.Bound?.[t]=='hwid'?'HWID':u.Bound?.[t]?'客户端识别':'旧链接'}</small><button class="push" data-name="${esc(u.Name)}" data-token="${esc(t)}" onclick="if(confirm('移除后旧节点将被撤销。持有个人订阅链接的设备下次更新时可重新登记。'))api('drop',{Name:this.dataset.name,Token:this.dataset.token})">移除</button></div>`).join('')}<div class="row"><button onclick="api('state')">更新设备与流量统计</button></div>`
+ const body=`<p>首次更新订阅时自动登记。同一设备重新导入时，可复制原设备链接，避免多占名额。</p>${count(u)?'':'<p>还没有设备拉取订阅。</p>'}${Object.entries(u.Devices||{}).map(([t,n])=>`<div class="row"><b>${esc(n)}</b><small>${u.Links&&t in u.Links?'已分配':'待同步或停用'} · ${u.LegacyUsage?"历史累计":"本期"} ${((u.Usage?.[t]||0)/1e6).toFixed(3)} MB · ${u.Bound?.[t]?.startsWith('link')?'链接识别':u.Bound?.[t]=='hwid'?'HWID':u.Bound?.[t]?'客户端识别':'旧链接'}</small>${!admin&&u.Bound?.[t]?.startsWith('link:')?`<button data-slot="${esc(t)}" onclick="copy(subscriptionURL(db.Users[me],'auto',db.Users[me].Bound[this.dataset.slot].slice(5)))">复制原设备链接</button>`:''}<button class="push" data-name="${esc(u.Name)}" data-token="${esc(t)}" onclick="if(confirm('移除后旧节点将被撤销。持有个人订阅链接的设备下次更新时可重新登记。'))api('drop',{Name:this.dataset.name,Token:this.dataset.token})">移除</button></div>`).join('')}<div class="row"><button onclick="api('state')">更新设备与流量统计</button></div>`
  return admin?`<section><h2>${title}</h2>${body}</section>`:foldCard('myDevices',title,body)
 }
 async function resetSub(button){
- if(!confirm('确定重置订阅链接？所有旧订阅地址将立即失效，请在每台设备上替换链接。\n\n已导入的节点仍可使用。如有陌生设备，请在重置后移除。'))return
+ if(!confirm('确定重置订阅链接？所有旧订阅地址将立即失效。已登记的链接识别设备请在设备列表复制原设备的新链接。\n\n已导入的节点仍可使用。如有陌生设备，请在重置后移除。'))return
  button.disabled=true
  try{await api('resetSub',{Token:db.Users[me].Sub})}finally{button.disabled=false}
 }
+function subscriptionURL(u,format,device){
+ const url=new URL('/s/'+u.Sub,location.origin)
+ if(format!=='auto')url.searchParams.set('format',format)
+ if(!device)device=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')
+ url.searchParams.set('device',device)
+ return url.href
+}
+function copySubscription(field,format){
+ const url=field.value
+ field.value=subscriptionURL(db.Users[me],format)
+ copy(url)
+}
 function personal(u){
-const url=location.origin+'/s/'+u.Sub
 const items=[['auto','自动适配','根据客户端选择格式'],['v2rayn','v2rayN','Base64 节点列表'],['clash','Clash','Mihomo · YAML 配置']]
-return `<section><div class="flex"><h2 style="margin:0">个人订阅链接</h2>${me==='demo'?'':'<button class="push" onclick="resetSub(this)">重置订阅链接</button>'}</div><p>优先使用自动适配。三个链接共用流量和设备名额，请勿转发。重置会同时更换三个链接，保留已登记设备和流量记录。</p>${items.map(([key,name,desc])=>{
+return `<section><div class="flex"><h2 style="margin:0">个人订阅链接</h2>${me==='demo'?'':'<button class="push" onclick="resetSub(this)">重置订阅链接</button>'}</div><p>每台设备请分别点击一次复制，再导入客户端。首次更新时自动登记，共享套餐流量。请勿将同一链接导入多台设备。</p>${items.map(([key,name,desc])=>{
 const id=key==='auto'?'personalURL':'url-'+key
-return `<div class="row subline"><div style="min-width:168px"><b>${name}</b><small style="display:block">${desc}</small></div><input style="flex:1;min-width:130px;margin:0" type="password" aria-label="${name}订阅链接" autocomplete="off" readonly id="${id}" value="${esc(url+(key==='auto'?'':'?format='+key))}"><button onclick="const field=$('${id}');field.type=field.type=='text'?'password':'text';this.textContent=field.type=='text'?'隐藏':'显示'">显示</button><button class="primary" onclick="copy($('${id}').value)">复制${name}链接</button></div>`
+return `<div class="row subline"><div style="min-width:168px"><b>${name}</b><small style="display:block">${desc}</small></div><input style="flex:1;min-width:130px;margin:0" type="password" aria-label="${name}订阅链接" autocomplete="off" readonly id="${id}" value="${esc(subscriptionURL(u,key))}"><button onclick="const field=$('${id}');field.type=field.type=='text'?'password':'text';this.textContent=field.type=='text'?'隐藏':'显示'">显示</button><button class="primary" onclick="copySubscription($('${id}'),'${key}')">复制${name}链接</button></div>`
 }).join('')}</section>`}
 
 function toggleRename(){

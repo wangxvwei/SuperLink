@@ -3,6 +3,7 @@ package main
 import (
 	_ "embed"
 	"encoding/base64"
+	"encoding/hex"
 	"fmt"
 	"mime"
 	"net/http"
@@ -197,6 +198,27 @@ func subscription(w http.ResponseWriter, r *http.Request) {
 	app, _, _ := strings.Cut(label, " · ")
 	if app == "Mihomo" || app == "Clash Verge" || app == "FlClash" {
 		alias = "ua:" + identifier("Clash"+strings.TrimPrefix(label, app))
+	}
+	// A copied URL identifies one installation when the client supplies no HWID.
+	// Older URLs retain the original client-family matching.
+	if personal && r.URL.Query().Has("device") {
+		values := r.URL.Query()["device"]
+		if len(values) != 1 || len(values[0]) != 32 {
+			http.Error(w, "invalid device", 400)
+			return
+		}
+		raw, err := hex.DecodeString(values[0])
+		if err != nil {
+			http.Error(w, "invalid device", 400)
+			return
+		}
+		linkID := "ua:link:" + hex.EncodeToString(raw)
+		alias = ""
+		if hardware {
+			weak = linkID
+		} else {
+			id = linkID
+		}
 	}
 	var token string
 	lookup := func() (*User, []string) {
