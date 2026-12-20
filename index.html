@@ -99,7 +99,7 @@ async function api(Action,data={}){
  if(state.me!==me){selected='demo';reg=false;tab=0}
  ;({smtp={},panels:sources={},cdnCount,db,me,mailReady,sender}=state)
  if(expired)return signedOut()
- draw();if(!['state','login','logout'].includes(Action))note(Action==='secureReset'?'链接已重置，等待面板撤销旧凭据':Action==='setNotice'?(db.Notice?.Text?'公告已发布':'公告已撤下'):Action==='clearDevices'?'已清空登记，等待面板同步':Action==='pauseDevice'?'已停用，等待面板同步下线':Action==='resumeDevice'?'已恢复，等待面板同步':Action==='drop'?'已移除，等待面板撤销凭据':Action==='rename'?'用户名已改为 '+me+'，下次请用新用户名登录':Action==='resetSub'?'链接已重置，请复制新链接并在各客户端替换旧地址':Action==='deleteUser'?'账号已删除':Action==='register'?'注册成功':'设置已保存')
+ draw();if(!['state','login','logout'].includes(Action))note(Action==='secureReset'?'链接已重置，等待面板撤销旧凭据':Action==='setNotice'?(db.Notice?.Text?'公告已发布':'公告已撤下'):Action==='clearDevices'?'已清空登记，等待面板同步':Action==='pauseDevice'?'已停用，等待面板同步下线':Action==='resumeDevice'?'已恢复，等待面板同步':Action==='drop'?'已移除，等待面板撤销凭据':Action==='rename'?'用户名已改为 '+me+'，下次请用新用户名登录':Action==='resetSub'?'链接已重置，请复制新链接并在各客户端替换旧地址':Action==='closeAccount'?'账号已注销，所有登录已退出':Action==='deleteUser'?'账号已删除':Action==='register'?'注册成功':'设置已保存')
  return true
  }catch(e){if(current())note('操作失败，请刷新重试');console.error(e)}}
 const copy=async t=>{try{await navigator.clipboard.writeText(t);note('已复制')}catch{prompt('请复制',t)}}
@@ -307,7 +307,7 @@ function draw(){
  if(me!='admin'){user(db.Users[me]);return}
  let users=Object.values(db.Users).filter(x=>x.Name!='demo'),u=users.find(x=>x.Name==selected)||users[0];selected=u?.Name
  $('app').innerHTML=`<article><h1>订阅管理</h1><div class="flex">${[['注册用户',users.length],['已登记设备',users.reduce((s,v)=>s+count(v),0)],['已用流量',users.reduce((s,v)=>s+v.Used,0).toFixed(1)+' GB'],['落地线路',Object.values(sources).reduce((n,v)=>n+(v.Routes?.length||0),0)]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div></article><nav>${['用户与权限','注册默认值','线路与 CDN','VPS 管理','系统更新','公告管理','共享保护'].map((v,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};draw()">${v}</button>`).join('')}<button class="push" onclick="api('state')">刷新</button></nav>`+
- (tab==0?`<div class="grid"><div><section><h2>用户列表</h2>${users.map(v=>`<div class="row userRow"><div><b>${esc(v.Name)}</b>　${badge(v)}<br><small>${emailStatus(v)} · ${routes(v.Plan).map(esc).join(' / ')} · ${+v.Used.toFixed(6)} / ${v.Plan.GB} GB · ${count(v)}/${v.Plan.Max} 台</small>${userActivity(v)}</div><button class="push ${v==u?'primary':''}" data-name="${esc(v.Name)}" onclick="selected=this.dataset.name;draw()">管理</button>${remarkEditor(v)}</div>`).join('')}</section>${u?devices(u):' '}</div>${u?editor(u.Plan,u):'<section>请在注册默认值中配置发件邮箱和注册方式。</section>'}</div>`:tab==1?registrationSettings():tab===6?policyPage(users):tab===5?noticeEditor():tab===4?updateSettings():tab===3?panelList():`<div id="poolRoot"><section>正在加载优选 IP 方案…</section></div>`)
+ (tab==0?`<div class="grid"><div>${foldCard('adminUsers','用户列表（'+users.length+'）',users.map(v=>`<div class="row userRow"><div><b>${esc(v.Name)}</b>　${badge(v)}<br><small>${emailStatus(v)} · ${routes(v.Plan).map(esc).join(' / ')} · ${+v.Used.toFixed(6)} / ${v.Plan.GB} GB · ${count(v)}/${v.Plan.Max} 台</small>${userActivity(v)}</div><button class="push ${v==u?'primary':''}" data-name="${esc(v.Name)}" onclick="selected=this.dataset.name;draw()">管理</button>${remarkEditor(v)}</div>`).join('')||'<p>暂无注册用户</p>',true)}${u?devices(u):' '}</div>${u?editor(u.Plan,u):'<section>请在注册默认值中配置发件邮箱和注册方式。</section>'}</div>`:tab==1?registrationSettings():tab===6?policyPage(users):tab===5?noticeEditor():tab===4?updateSettings():tab===3?panelList():`<div id="poolRoot"><section>正在加载优选 IP 方案…</section></div>`)
  if(tab===2)openPools()
 }
 function panelInfo(){
@@ -416,8 +416,8 @@ function savePlan(){
  for(const k of ['TW','US','R','H','X','CDN'])Plan[k]=$(k)?.checked??p[k]
  api(tab?'default':'edit',{Plan,Name:selected,Off:$('off')?.checked??db.Users[selected]?.Off??false})
 }
-function foldCard(id,title,body){
- return `<section class="foldCard"><details id="${id}" ${$(id)?.open?'open':''}><summary><h2>${title}</h2></summary>${body}</details></section>`
+function foldCard(id,title,body,initialOpen=false){
+ return `<section class="foldCard"><details id="${id}" ${($(id)?.open??initialOpen)?'open':''}><summary><h2>${title}</h2></summary>${body}</details></section>`
 }
 const activityTime=sec=>sec?new Date(sec*1000).toLocaleString('zh-CN',{hour12:false}):'暂无记录'
 function onlineBadge(status){
@@ -586,11 +586,27 @@ function toggleRename(){
  $('renameButton').setAttribute('aria-expanded',String(!box.hidden))
  if(box.hidden){$('renameForm').reset();$('renameButton').focus()}else $('newName').focus()
 }
+function closeAccountCard(u){
+ return foldCard('closeAccountBox','注销账号',`<p>注销将永久删除账号、剩余套餐和设备登记，所有登录会话和订阅链接将失效。已导入的节点会在面板同步后停用。如需切换账号，请使用页面顶部的「退出」。</p>
+ <form method="post" onsubmit="event.preventDefault();closeAccount(this)">
+ <label>输入当前用户名 ${esc(u.Name)} 确认<input name="Token" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+ <label>当前密码<input type="password" name="Password" required autocomplete="current-password"></label>
+ <div class="flex"><button type="button" onclick="this.form.reset();this.closest('details').open=false">取消</button><button type="submit" style="color:#a12424">永久注销账号</button></div></form>`)
+}
+async function closeAccount(form){
+ const {Token,Password}=Object.fromEntries(new FormData(form))
+ if(Token!==me)return note('用户名不匹配，未注销')
+ if(!confirm('确认永久注销 '+me+'？注销后无法恢复。'))return
+ const button=form.querySelector('[type=submit]')
+ button.disabled=true
+ form.reset()
+ try{await api('closeAccount',{Name:me,Token,Password})}finally{button.disabled=false}
+}
 function user(u){let p=u.Plan;$('app').innerHTML=`${resetMessage(u)}${announcement(u)}<section id="renameBox" hidden>
  <h2>修改用户名</h2>
  <p>当前用户名为 ${esc(u.Name)}。修改后请用新用户名和原密码登录，订阅链接和流量保持不变。</p>
  <form id="renameForm" onsubmit="event.preventDefault();api('rename',Object.fromEntries(new FormData(this)))">
  <div class="grid"><label>新用户名<input id="newName" name="Name" required pattern="[A-Za-z]{2,24}" maxlength="24" title="请使用真实名字的拼音，仅限 2–24 个英文字母" placeholder="例如 zhangsan" autocomplete="off" autocapitalize="none" spellcheck="false"><small>请使用真实名字的拼音，仅限 2–24 个英文字母。</small></label>
  <label>当前密码<input type="password" name="Password" required autocomplete="current-password" placeholder="输入当前密码确认身份"></label></div>
- <div class="flex"><button class="primary">确认修改</button><button type="button" onclick="toggleRename()">取消</button></div></form></section><article><div class="flex"><h1>我的订阅　${badge(u)}</h1><button class="push" onclick="api('state')">刷新流量</button></div><small>剩余流量</small><b>${Math.max(0,p.GB-u.Used).toFixed(1)} GB</b><div class="meter"><div style="width:${Math.min(100,u.Used/p.GB*100)}%"></div></div><small>已用 ${+u.Used.toFixed(6)} / ${p.GB} GB　·　${date(u)} 到期　·　${u.Email?'绑定邮箱 '+esc(u.Email):'未绑定邮箱，无法自助找回密码'}</small><br><small>流量额度按后台同步执行，流量统计可能略有延迟。</small></article>${personal(u)}<div class="grid">${foldCard('myRoutes','我的线路',routes(p).map(r=>routeProtocols(p,r).map(v=>`<div class="row"><b>${esc(r)}</b><span class="push">${v}</span></div>`).join('')||`<div class="row"><b>${esc(r)}</b><span class="push warn">暂不可用</span></div>`).join(''))}${usageGuide()}</div>`}
+ <div class="flex"><button class="primary">确认修改</button><button type="button" onclick="toggleRename()">取消</button></div></form></section><article><div class="flex"><h1>我的订阅　${badge(u)}</h1><button class="push" onclick="api('state')">刷新流量</button></div><small>剩余流量</small><b>${Math.max(0,p.GB-u.Used).toFixed(1)} GB</b><div class="meter"><div style="width:${Math.min(100,u.Used/p.GB*100)}%"></div></div><small>已用 ${+u.Used.toFixed(6)} / ${p.GB} GB　·　${date(u)} 到期　·　${u.Email?'绑定邮箱 '+esc(u.Email):'未绑定邮箱，无法自助找回密码'}</small><br><small>流量额度按后台同步执行，流量统计可能略有延迟。</small></article>${personal(u)}<div class="grid">${foldCard('myRoutes','我的线路',routes(p).map(r=>routeProtocols(p,r).map(v=>`<div class="row"><b>${esc(r)}</b><span class="push">${v}</span></div>`).join('')||`<div class="row"><b>${esc(r)}</b><span class="push warn">暂不可用</span></div>`).join(''))}${usageGuide()}</div>${closeAccountCard(u)}`}
 api('state')</script></html>

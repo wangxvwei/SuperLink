@@ -311,7 +311,7 @@ func serve(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, message, status)
 			return
 		}
-	case "rename", "changePassword", "resetSub":
+	case "rename", "changePassword", "resetSub", "closeAccount":
 		if me == "" {
 			fail(sessionExpired)
 			return
@@ -576,7 +576,17 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		}
 		d.VerifyEmail = *q.VerifyEmail
 		d.NoInvite = *q.NoInvite
-	case "deleteUser":
+	case "deleteUser", "closeAccount":
+		if q.Action == "closeAccount" {
+			if admin || u == nil || me == "demo" || q.Name != me || q.Token != me {
+				fail("请确认本人的用户名")
+				return
+			}
+			if !verifyPassword(w, me, u.Hash, q.Password, "当前密码不正确") {
+				return
+			}
+			u = nil
+		}
 		if q.Name == "admin" || q.Name == "demo" || d.Users[q.Name] == nil || q.Token != q.Name {
 			fail("请确认要删除的用户名")
 			return
@@ -702,7 +712,11 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		}
 		me = q.Name
 	}
-	if q.Action == "deleteUser" {
+	if q.Action == "deleteUser" || q.Action == "closeAccount" {
+		if q.Action == "closeAccount" {
+			me = ""
+			expireSessionCookie(w)
+		}
 		delete(passwordFailures, strings.ToLower(q.Name))
 		for id, name := range sessions {
 			if name == q.Name {

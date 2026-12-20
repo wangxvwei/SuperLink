@@ -173,3 +173,47 @@ func TestLegacyEmailAndAccountDeletion(t *testing.T) {
 		t.Fatal("deleted account or reset code survived")
 	}
 }
+
+func TestCloseOwnAccount(t *testing.T) {
+	batch2Setup(t)
+	alice := &User{Name: "alice", Hash: hash("correct"), Sub: key(), Email: "a@example.org", Devices: map[string]string{key(): "Mac"}}
+	batchSave(t, DB{Users: map[string]*User{"alice": alice, "bob": {Name: "bob"}, "demo": {}}})
+	sessions["other"] = "alice"
+	sessions["demo"] = "demo"
+	sessions["bob"] = "bob"
+	pending[alice.resetKey()] = &challenge{}
+	q := Request{Action: "closeAccount", Name: "alice", Token: "alice", Password: "correct"}
+	for _, session := range []string{"", "administrator", "demo", "bob"} {
+		batchRequest(t, q, session, 400)
+	}
+	bad := q
+	bad.Token = ""
+	batchRequest(t, bad, "member", 400)
+	bad = q
+	bad.Password = "wrong"
+	batchRequest(t, bad, "member", 400)
+	if err := os.Mkdir("state.tmp", 0700); err != nil {
+		t.Fatal(err)
+	}
+	w := batchRequest(t, q, "member", 400)
+	if w.Header().Get("Set-Cookie") != "" || batch2Read(t).Users["alice"] == nil || pending[alice.resetKey()] == nil || sessions["member"] != "alice" {
+		t.Fatal("failed save removed account or session")
+	}
+	if err := os.Remove("state.tmp"); err != nil {
+		t.Fatal(err)
+	}
+	w = batchRequest(t, q, "member", 200)
+	d := batch2Read(t)
+	if d.Users["alice"] != nil || d.Users["bob"] == nil || pending[alice.resetKey()] != nil || sessions["member"] != "" || sessions["other"] != "" || sessions["bob"] != "bob" || sessions["administrator"] != "admin" {
+		t.Fatal("wrong account cleanup")
+	}
+	if !strings.Contains(w.Header().Get("Set-Cookie"), "Max-Age=0") || !strings.Contains(w.Body.String(), `"me":""`) || strings.Contains(w.Body.String(), alice.Sub) {
+		t.Fatal("account data or cookie retained")
+	}
+	req := httptest.NewRequest("GET", "/s/"+alice.Sub, nil)
+	w = httptest.NewRecorder()
+	serve(w, req)
+	if w.Code != 404 {
+		t.Fatal("old subscription still available", w.Code)
+	}
+}
