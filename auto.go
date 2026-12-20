@@ -168,6 +168,17 @@ func subscriptionName(u *User) string {
 }
 
 func subscription(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
+	var event subscriptionEvent
+	defer event.finish(start, r)
+	reject := func(status int, reason, message string) {
+		event.Status, event.Reason = status, reason
+		if status == 404 {
+			http.NotFound(w, r)
+			return
+		}
+		http.Error(w, message, status)
+	}
 	code, personal := strings.CutPrefix(r.URL.Path, "/s/")
 	if !personal {
 		code = strings.TrimPrefix(code, "/sub/")
@@ -176,7 +187,7 @@ func subscription(w http.ResponseWriter, r *http.Request) {
 		parts := strings.Split(code, "/")
 		query := r.URL.Query()
 		if len(parts) != 3 || len(parts[1]) != 32 || parts[2] == "" || query.Has("device") || query.Has("format") {
-			http.NotFound(w, r)
+			reject(404, "订阅地址格式或请求方式错误", "")
 			return
 		}
 		code = parts[0]
@@ -188,7 +199,7 @@ func subscription(w http.ResponseWriter, r *http.Request) {
 		r.URL.RawQuery = query.Encode()
 	}
 	if len(code) != 48 || (r.Method != "GET" && r.Method != "HEAD") {
-		http.NotFound(w, r)
+		reject(404, "订阅地址格式或请求方式错误", "")
 		return
 	}
 	w.Header().Set("Vary", "User-Agent, X-HWID")
@@ -201,7 +212,7 @@ func subscription(w http.ResponseWriter, r *http.Request) {
 		}
 	case "clash", "v2rayn":
 	default:
-		http.Error(w, "unknown format", 400)
+		reject(400, "订阅格式不支持", "unknown format")
 		return
 	}
 	id, label := fingerprint(r)
@@ -219,12 +230,12 @@ func subscription(w http.ResponseWriter, r *http.Request) {
 	if personal && r.URL.Query().Has("device") {
 		values := r.URL.Query()["device"]
 		if len(values) != 1 || len(values[0]) != 32 {
-			http.Error(w, "invalid device", 400)
+			reject(400, "设备标识格式错误", "invalid device")
 			return
 		}
 		raw, err := hex.DecodeString(values[0])
 		if err != nil {
-			http.Error(w, "invalid device", 400)
+			reject(400, "设备标识格式错误", "invalid device")
 			return
 		}
 		linkID := "ua:link:" + hex.EncodeToString(raw)
@@ -241,12 +252,12 @@ func subscription(w http.ResponseWriter, r *http.Request) {
 		defer lock.Unlock()
 		d, err := readDB()
 		if err != nil {
-			http.Error(w, "storage", 503)
+			reject(503, "读写账号数据失败", "storage")
 			return nil, nil
 		}
 		var user *User
 		for _, u := range d.Users {
-			if u == nil || u.Name == "demo" || !u.active() {
+			if u == nil || u.Name == "demo" {
 				continue
 			}
 			if (personal && u.Sub == code) || (!personal && u.Devices[code] != "" && !u.Auto[code]) {
@@ -255,11 +266,26 @@ func subscription(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if user == nil {
-			http.NotFound(w, r)
+			reject(404, "链接无效或已重置", "")
+			return nil, nil
+		}
+		event.Account = user.syncID()
+		event.Slots, event.Limit = len(user.Devices), user.Plan.Max
+		if !user.active() {
+			reason := "套餐已到期"
+			switch {
+			case user.AwaitingApproval:
+				reason = "账号待审核"
+			case user.Off:
+				reason = "账号已停用"
+			case user.Used >= float64(user.Plan.GB):
+				reason = "流量已用尽"
+			}
+			reject(404, reason, "")
 			return nil, nil
 		}
 		if !personal && user.Paused[code] {
-			http.Error(w, "device disabled", 403)
+			reject(403, "设备已停用", "device disabled")
 			return nil, nil
 		}
 		if r.Method == "HEAD" || personal && r.Header.Get("Sec-Fetch-Dest") == "document" {
@@ -274,7 +300,7 @@ func subscription(w http.ResponseWriter, r *http.Request) {
 		if !personal {
 			token = code
 			if bound := user.Bound[token]; bound != "" && !strings.HasPrefix(bound, "ua:") && id != bound {
-				http.Error(w, "device mismatch", 403)
+				reject(403, "设备标识不匹配", "device mismatch")
 				return nil, nil
 			}
 		} else {
@@ -286,20 +312,20 @@ func subscription(w http.ResponseWriter, r *http.Request) {
 				slot = user.boundSlot(alias)
 			}
 			if token != "" && token != slot {
-				http.NotFound(w, r)
+				reject(404, "等待期间设备登记发生变化", "")
 				return nil, nil
 			}
 			token = slot
 			if slot == "" {
 				token, changed = user.allocate(id, label)
 				if token == "" {
-					http.Error(w, "device limit reached", 403)
+					reject(403, "设备名额已满", "device limit reached")
 					return nil, nil
 				}
 			}
 		}
 		if user.Paused[token] {
-			http.Error(w, "device disabled", 403)
+			reject(403, "设备已停用", "device disabled")
 			return nil, nil
 		}
 		// Reserve a legacy slot on first use. Upgrade a matching client only
@@ -314,14 +340,13 @@ func subscription(w http.ResponseWriter, r *http.Request) {
 		}
 		if changed {
 			if save(d) != nil {
-				http.Error(w, "storage", 503)
+				reject(503, "读写账号数据失败", "storage")
 				return nil, nil
 			}
 			notify()
 		}
 		return user, pools.ips()
 	}
-	start := time.Now()
 	end := start.Add(20 * time.Second)
 	for {
 		user, ips := lookup()
@@ -343,7 +368,7 @@ func subscription(w http.ResponseWriter, r *http.Request) {
 				var err error
 				body, err = clashConfig(lines)
 				if err != nil {
-					http.Error(w, "Clash configuration unavailable", 503)
+					reject(503, "Clash 配置生成失败", "Clash configuration unavailable")
 					return
 				}
 				w.Header().Set("Content-Type", "application/yaml; charset=utf-8")
@@ -356,18 +381,27 @@ func subscription(w http.ResponseWriter, r *http.Request) {
 			name := subscriptionName(user)
 			w.Header().Set("Profile-Title", "base64:"+base64.StdEncoding.EncodeToString([]byte(name)))
 			w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
-			if _, err := w.Write(body); err == nil {
+			event.Slots = len(user.Devices)
+			if n, err := w.Write(body); err == nil && n == len(body) {
+				event.Status, event.Nodes = 200, len(lines)
+				if !ready {
+					event.Reason = "部分线路已就绪"
+				}
+				event.ElapsedMS = time.Since(start).Milliseconds()
 				recordFetch(r, user, token)
+			} else {
+				event.Status, event.Reason = 200, "响应写入中断"
 			}
 			return
 		}
 		if time.Now().After(end) {
 			w.Header().Set("Retry-After", "5")
-			http.Error(w, "正在分配节点，请稍后更新订阅", 503)
+			reject(503, "节点分配超时", "正在分配节点，请稍后更新订阅")
 			return
 		}
 		select {
 		case <-r.Context().Done():
+			event.Status, event.Reason = 499, "等待节点期间客户端断开"
 			return
 		case <-time.After(250 * time.Millisecond):
 		}

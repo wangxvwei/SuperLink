@@ -21,10 +21,9 @@ type Visit struct {
 
 var clientVersion = regexp.MustCompile(`^[ /_-]*[vV]?([0-9]+(?:\.[0-9]+){0,4})`)
 
-func visitFor(r *http.Request, u *User, at int64) Visit {
-	agent := r.UserAgent()
+func clientDetails(agent string) (app, version, system string) {
 	_, label := clientFingerprint(agent)
-	app, system, _ := strings.Cut(label, " · ")
+	app, system, _ = strings.Cut(label, " · ")
 	if system == "" {
 		ua := strings.ToLower(agent)
 		switch {
@@ -37,12 +36,17 @@ func visitFor(r *http.Request, u *User, at int64) Visit {
 	if system == "Macintosh" {
 		system = "macOS"
 	}
-	v := Visit{At: at, Client: app, OS: system, IP: fetchIP(r), Count: 1}
 	if i := strings.Index(strings.ToLower(agent), strings.ToLower(app)); i >= 0 && i+len(app) <= len(agent) {
 		if m := clientVersion.FindStringSubmatch(agent[i+len(app):]); m != nil {
-			v.Version = m[1]
+			version = m[1]
 		}
 	}
+	return app, version, system
+}
+
+func visitFor(r *http.Request, u *User, at int64) Visit {
+	app, version, system := clientDetails(r.UserAgent())
+	v := Visit{At: at, Client: app, Version: version, OS: system, IP: fetchIP(r), Count: 1}
 	// Group formats of one link together. Never persist raw URLs or hardware IDs.
 	v.Link = identifier(r.URL.Path + "#" + strings.ToLower(r.URL.Query().Get("device")))
 	if h := strings.TrimSpace(r.Header.Get("X-HWID")); h != "" {

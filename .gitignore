@@ -8,6 +8,7 @@
 !/sync.go
 !/auto.go
 !/activity.go
+!/subscription_log.go
 !/protection.go
 !/panels.go
 !/mail.go

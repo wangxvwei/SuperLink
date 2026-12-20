@@ -32,7 +32,7 @@ func TestMemberPrivacyNoticeAndDeviceReset(t *testing.T) {
 		t.Fatal("anonymous notice leak")
 	}
 	member := batchRequest(t, Request{Action: "state"}, "member", 200).Body.String()
-	for _, key := range []string{a, b, "Devices", "Bound", "Auto", "Max", "Paused", "Usage", "Links", "Presence", "Fetch", "History", "private-client", "8.8.8.8", "Sharing", "history-only", "other"} {
+	for _, key := range []string{a, b, "Devices", "Bound", "Auto", "Paused", "Usage", "Links", "Presence", "Fetch", "History", "private-client", "8.8.8.8", "Sharing", "history-only", "other"} {
 		if strings.Contains(member, key) {
 			t.Fatalf("member exposed %s", key)
 		}
@@ -136,5 +136,44 @@ func TestDeviceRevisionAfterResume(t *testing.T) {
 	u.Paused = nil // Empty Paused is omitted on disk.
 	if resumed == paused || resumed != u.deviceRevision() {
 		t.Fatal("device revision must change on resume and survive reload")
+	}
+}
+
+func TestAdminSubscriptionLog(t *testing.T) {
+	batch2Setup(t)
+	sub, slot := key(), key()
+	a := &User{Name: "alice", Sub: sub, Plan: Plan{Max: 1, GB: 10}, Until: time.Now().Unix() + 600, Devices: map[string]string{slot: "PC"}, Bound: map[string]string{slot: "ua:link:" + strings.Repeat("a", 32)}, Links: map[string][]string{slot: {"vless://fixture"}}}
+	batchSave(t, DB{Users: map[string]*User{"alice": a}})
+	q := Request{Action: "subscriptionLog"}
+	batchRequest(t, q, "member", 400)
+	batchRequest(t, q, "", 400)
+	for _, id := range []string{"a", "b"} {
+		r := httptest.NewRequest("GET", "/s/"+sub+"/"+strings.Repeat(id, 32)+"/v2rayn", nil)
+		r.Header.Set("User-Agent", "v2rayN/7.25.6 private-agent")
+		w := httptest.NewRecorder()
+		serve(w, r)
+		if id == "b" && w.Code != 403 || id == "a" && w.Code != 200 {
+			t.Fatal(w.Code)
+		}
+	}
+	raw := batchRequest(t, q, "administrator", 200).Body.Bytes()
+	var rows []subscriptionEvent
+	if json.Unmarshal(raw, &rows) != nil || len(rows) < 2 {
+		t.Fatal("missing logs")
+	}
+	v := rows[0]
+	if v.Status != 403 || v.Reason != "设备名额已满" || v.Account != "alice" || v.Version != "7.25.6" || v.Nodes != 0 || v.Slots != 1 || v.Limit != 1 || rows[1].Nodes != 1 || rows[1].Status != 200 {
+		t.Fatal("bad diagnostics")
+	}
+	for _, secret := range []string{sub, slot, "private-agent", "vless://fixture", strings.Repeat("b", 32)} {
+		if strings.Contains(string(raw), secret) {
+			t.Fatal("sensitive data in diagnostics")
+		}
+	}
+	a.Plan.Max = 4
+	batchSave(t, DB{Users: map[string]*User{"alice": a}})
+	member := batchRequest(t, Request{Action: "state"}, "member", 200).Body.String()
+	if !strings.Contains(member, `"Max":4`) || strings.Contains(member, "设备名额已满") || strings.Contains(member, slot) {
+		t.Fatal("member visibility")
 	}
 }

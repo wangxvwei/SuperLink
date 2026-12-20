@@ -306,9 +306,35 @@ function draw(){
  if(me=='demo'){$('app').innerHTML='<section>原演示账户不下发真实节点。请退出后注册新账号。</section>';return}
  if(me!='admin'){user(db.Users[me]);return}
  let users=Object.values(db.Users).filter(x=>x.Name!='demo').sort((a,b)=>Number(!!b.AwaitingApproval)-Number(!!a.AwaitingApproval)),u=users.find(x=>x.Name==selected)||users[0];selected=u?.Name
- $('app').innerHTML=`<article><h1>订阅管理</h1><div class="flex">${[['注册用户',users.length],['已登记设备',users.reduce((s,v)=>s+count(v),0)],['已用流量',users.reduce((s,v)=>s+v.Used,0).toFixed(1)+' GB'],['落地线路',Object.values(sources).reduce((n,v)=>n+(v.Routes?.length||0),0)]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div></article><nav>${['用户与权限','注册默认值','线路与 CDN','VPS 管理','系统更新','公告管理','共享保护'].map((v,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};draw()">${v}</button>`).join('')}<button class="push" onclick="api('state')">刷新</button></nav>`+
- (tab==0?`<div class="grid"><div>${foldCard('adminUsers','用户列表（'+users.length+'）',users.map(v=>`<div class="row userRow"><div><b>${esc(v.Name)}</b>　${badge(v)}<br><small>${emailStatus(v)} · ${routes(v.Plan).map(esc).join(' / ')} · ${+v.Used.toFixed(6)} / ${v.Plan.GB} GB · ${count(v)}/${v.Plan.Max} 台</small>${userActivity(v)}</div><button class="push ${v==u?'primary':''}" data-name="${esc(v.Name)}" onclick="selected=this.dataset.name;draw()">管理</button>${remarkEditor(v)}</div>`).join('')||'<p>暂无注册用户</p>',true)}${u?devices(u):' '}</div>${u?editor(u.Plan,u):'<section>请在注册默认值中配置发件邮箱和注册方式。</section>'}</div>`:tab==1?registrationSettings():tab===6?policyPage(users):tab===5?noticeEditor():tab===4?updateSettings():tab===3?panelList():`<div id="poolRoot"><section>正在加载优选 IP 方案…</section></div>`)
+ $('app').innerHTML=`<article><h1>订阅管理</h1><div class="flex">${[['注册用户',users.length],['已登记设备',users.reduce((s,v)=>s+count(v),0)],['已用流量',users.reduce((s,v)=>s+v.Used,0).toFixed(1)+' GB'],['落地线路',Object.values(sources).reduce((n,v)=>n+(v.Routes?.length||0),0)]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div></article><nav>${['用户与权限','注册默认值','线路与 CDN','VPS 管理','系统更新','公告管理','共享保护','订阅日志'].map((v,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};draw()">${v}</button>`).join('')}<button class="push" onclick="api('state')">刷新</button></nav>`+
+ (tab==0?`<div class="grid"><div>${foldCard('adminUsers','用户列表（'+users.length+'）',users.map(v=>`<div class="row userRow"><div><b>${esc(v.Name)}</b>　${badge(v)}<br><small>${emailStatus(v)} · ${routes(v.Plan).map(esc).join(' / ')} · ${+v.Used.toFixed(6)} / ${v.Plan.GB} GB · ${count(v)}/${v.Plan.Max} 台</small>${userActivity(v)}</div><button class="push ${v==u?'primary':''}" data-name="${esc(v.Name)}" onclick="selected=this.dataset.name;draw()">管理</button>${remarkEditor(v)}</div>`).join('')||'<p>暂无注册用户</p>',true)}${u?devices(u):' '}</div>${u?editor(u.Plan,u):'<section>请在注册默认值中配置发件邮箱和注册方式。</section>'}</div>`:tab==1?registrationSettings():tab===7?subscriptionLogPage():tab===6?policyPage(users):tab===5?noticeEditor():tab===4?updateSettings():tab===3?panelList():`<div id="poolRoot"><section>正在加载优选 IP 方案…</section></div>`)
  if(tab===2)openPools()
+ if(tab===7)loadSubscriptionLog()
+}
+function subscriptionLogPage(){
+ return `<section><div class="flex"><h2>订阅日志</h2><button id="logFilter" class="push">显示全部</button></div>
+ <small>最近 7 天，最多 512 条。默认显示失败请求。耗时含节点分配等待，499 表示客户端提前断开。只记录到达本站的请求，成功下发不代表客户端已导入。</small>
+ <div id="logRows" aria-live="polite">正在读取…</div></section>`
+}
+async function loadSubscriptionLog(){
+ const out=$('logRows'),filter=$('logFilter')
+ const current=()=>me==='admin'&&tab===7&&out.isConnected
+ try{
+  const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({Action:'subscriptionLog',Actor:me})})
+  if(!current())return
+  if(!r.ok){out.textContent='读取失败';return responseError(r,current)}
+  const rows=await r.json()||[]
+  if(!current())return
+  let all=false
+  const show=()=>{
+   const list=rows.filter(v=>all||v.Status!==200||!v.Nodes)
+   filter.textContent=all?'只看失败':'显示全部'
+   out.innerHTML=list.map(v=>`<div class="visit"><div class="flex"><b>${esc(v.Account||'无法关联账号')}</b><span class="${v.Nodes?'':'warn'}">${v.Status} · ${esc(v.Reason||'下发成功')}</span><small class="push">${activityTime(v.At)}</small></div>
+   <small>${esc(v.Client)} ${esc(v.Version)} · ${v.ElapsedMS} ms · 下发 ${v.Nodes} 个节点${v.Limit?' · 设备 '+v.Slots+'/'+v.Limit:''}</small></div>`).join('')||`<p>${all?'暂无订阅记录':'暂无失败记录'}</p>`
+  }
+  filter.onclick=()=>{all=!all;show()}
+  show()
+ }catch{if(current())out.textContent='读取失败，请刷新重试'}
 }
 function panelInfo(){
 const list=Object.values(sources)
@@ -613,5 +639,5 @@ function user(u){
  <form id="renameForm" onsubmit="event.preventDefault();api('rename',Object.fromEntries(new FormData(this)))">
  <div class="grid"><label>新用户名<input id="newName" name="Name" required pattern="[A-Za-z]{2,24}" maxlength="24" title="请使用真实名字的拼音，仅限 2–24 个英文字母" placeholder="例如 zhangsan" autocomplete="off" autocapitalize="none" spellcheck="false"><small>请使用真实名字的拼音，仅限 2–24 个英文字母。</small></label>
  <label>当前密码<input type="password" name="Password" required autocomplete="current-password" placeholder="输入当前密码确认身份"></label></div>
- <div class="flex"><button class="primary">确认修改</button><button type="button" onclick="toggleRename()">取消</button></div></form></section><article><div class="flex"><h1>我的订阅　${badge(u)}</h1><button class="push" onclick="api('state')">刷新流量</button></div><small>剩余流量</small><b>${Math.max(0,p.GB-u.Used).toFixed(1)} GB</b><div class="meter"><div style="width:${Math.min(100,u.Used/p.GB*100)}%"></div></div><small>已用 ${+u.Used.toFixed(6)} / ${p.GB} GB　·　${date(u)} 到期　·　${u.Email?'绑定邮箱 '+esc(u.Email):'未绑定邮箱，无法自助找回密码'}</small><br><small>流量额度按后台同步执行，流量统计可能略有延迟。</small></article>${personal(u)}<div class="grid">${foldCard('myRoutes','我的线路',routes(p).map(r=>routeProtocols(p,r).map(v=>`<div class="row"><b>${esc(r)}</b><span class="push">${v}</span></div>`).join('')||`<div class="row"><b>${esc(r)}</b><span class="push warn">暂不可用</span></div>`).join(''))}${usageGuide()}</div>${closeAccountCard(u)}`}
+ <div class="flex"><button class="primary">确认修改</button><button type="button" onclick="toggleRename()">取消</button></div></form></section><article><div class="flex"><h1>我的订阅　${badge(u)}</h1><button class="push" onclick="api('state')">刷新流量</button></div><small>剩余流量</small><b>${Math.max(0,p.GB-u.Used).toFixed(1)} GB</b><div class="meter"><div style="width:${Math.min(100,u.Used/p.GB*100)}%"></div></div><small>已用 ${+u.Used.toFixed(6)} / ${p.GB} GB　·　${date(u)} 到期　·　最多允许 ${p.Max} 台设备登录　·　${u.Email?'绑定邮箱 '+esc(u.Email):'未绑定邮箱，无法自助找回密码'}</small><br><small>流量额度按后台同步执行，流量统计可能略有延迟。</small></article>${personal(u)}<div class="grid">${foldCard('myRoutes','我的线路',routes(p).map(r=>routeProtocols(p,r).map(v=>`<div class="row"><b>${esc(r)}</b><span class="push">${v}</span></div>`).join('')||`<div class="row"><b>${esc(r)}</b><span class="push warn">暂不可用</span></div>`).join(''))}${usageGuide()}</div>${closeAccountCard(u)}`}
 api('state')</script></html>

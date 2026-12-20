@@ -299,7 +299,7 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		me = ""
 	}
 	switch q.Action {
-	case "approve", "setPolicy", "exempt", "monitor", "secureReset", "history", "setNotice", "clearDevices", "drop", "pauseDevice", "resumeDevice", "adminRename", "adminPassword", "inviteMode", "deleteUser", "default", "edit", "renew", "setInvite", "rotateInvite", "setEmail", "setRemark":
+	case "subscriptionLog", "approve", "setPolicy", "exempt", "monitor", "secureReset", "history", "setNotice", "clearDevices", "drop", "pauseDevice", "resumeDevice", "adminRename", "adminPassword", "inviteMode", "deleteUser", "default", "edit", "renew", "setInvite", "rotateInvite", "setEmail", "setRemark":
 		if me != "admin" {
 			status := http.StatusBadRequest
 			if q.Action == "setInvite" || q.Action == "rotateInvite" || q.Action == "setEmail" || q.Action == "setRemark" {
@@ -381,6 +381,10 @@ func serve(w http.ResponseWriter, r *http.Request) {
 	var oldResetKey string
 	switch q.Action {
 	case "state", "logout", "register", "login":
+	case "subscriptionLog":
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(subscriptionEvents(d))
+		return
 	case "approve":
 		v := d.Users[q.Name]
 		if v == nil || !v.AwaitingApproval || q.Name == "demo" || q.Token != v.deviceRevision() || v.Off || !v.Plan.ok() {
@@ -744,12 +748,10 @@ func serve(w http.ResponseWriter, r *http.Request) {
 	if !admin {
 		users := map[string]any{}
 		if u != nil {
-			plan := u.Plan
-			plan.Max = 0
 			if u.AwaitingApproval {
 				u.Sub = ""
 			}
-			users[me] = map[string]any{"Name": u.Name, "Email": u.Email, "Plan": plan, "Used": u.Used, "Until": u.Until, "Off": u.Off, "Sub": u.Sub, "Profile": identifier("profile:" + u.syncID()), "ResetAt": u.Protection.ResetAt, "AwaitingApproval": u.AwaitingApproval}
+			users[me] = map[string]any{"Name": u.Name, "Email": u.Email, "Plan": u.Plan, "Used": u.Used, "Until": u.Until, "Off": u.Off, "Sub": u.Sub, "Profile": identifier("profile:" + u.syncID()), "ResetAt": u.Protection.ResetAt, "AwaitingApproval": u.AwaitingApproval}
 		}
 		public := map[string]any{"NoInvite": d.NoInvite, "VerifyEmail": d.VerifyEmail, "Users": users}
 		if u != nil {
@@ -884,6 +886,7 @@ func main() {
 		}
 	}
 	loadProxy()
+	startSubscriptionLog()
 	go activityWorker()
 	go panelWorker()
 	go scheduleCDN()
