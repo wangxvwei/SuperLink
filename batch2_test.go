@@ -72,6 +72,23 @@ func TestBatch2Quota(t *testing.T) {
 	if old := d.Users["legacy"]; old.PanelBase != nil || old.clientLimit("new") != 1e9+700 {
 		t.Fatal("legacy user must retain the global baseline")
 	}
+	if !u.AwaitingApproval || u.active() {
+		t.Fatal("not awaiting approval")
+	}
+	view := PanelView{Routes: []string{p.Name}}
+	view.Available.R = 1
+	views[p.Name] = view
+	approve := Request{Action: "approve", Name: "alice", Token: u.deviceRevision()}
+	batchRequest(t, approve, "member", 400)
+	batchRequest(t, Request{Action: "renew", Name: "alice"}, "administrator", 400)
+	batchRequest(t, approve, "administrator", 200)
+	batchRequest(t, approve, "administrator", 400)
+	d = batch2Read(t)
+	u = d.Users["alice"]
+	if !u.active() {
+		t.Fatal("approval failed")
+	}
+	originalExpiry := u.Until
 	u.Total, u.Base = 900, 700
 	u.Devices = map[string]string{"device": "phone", "new": "tablet"}
 	c, newClient := batchClient(p, u, "device"), batchClient(p, u, "new")
@@ -84,7 +101,7 @@ func TestBatch2Quota(t *testing.T) {
 	}
 	d = batch2Read(t)
 	u = d.Users["alice"]
-	if u.Base != 900 || u.Used != 0 || !maps.Equal(u.PanelBase, map[string]int64{c.Email: 600}) ||
+	if u.Until != originalExpiry+86400 || u.Base != 900 || u.Used != 0 || !maps.Equal(u.PanelBase, map[string]int64{c.Email: 600}) ||
 		!maps.Equal(u.PanelBytes, u.PanelBase) || u.clientLimit(newClient.Email) != 1e9 {
 		t.Fatal("renewal must preserve high-water marks and snapshot limits by client")
 	}

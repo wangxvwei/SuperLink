@@ -143,6 +143,6 @@ func (u *User) deviceRevision() string {
 	if len(paused) == 0 {
 		paused = nil // Match omitempty after a reload.
 	}
-	b, _ := json.Marshal([]any{u.Devices, paused, u.Sub, u.Protection})
+	b, _ := json.Marshal([]any{u.Devices, paused, u.Sub, u.Protection, u.AwaitingApproval, u.Plan, u.Email})
 	return identifier(u.syncID() + ":" + string(b))
 }

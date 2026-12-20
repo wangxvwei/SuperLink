@@ -53,7 +53,7 @@ func TestRegistration(t *testing.T) {
 	session := w.Result().Cookies()[0].Value
 	d, _ = readDB()
 	old := d.Users[q.Name]
-	if old.Sub == "" || old.Email != "" || !old.active() {
+	if old.Sub == "" || old.Email != "" || old.active() || !old.AwaitingApproval {
 		t.Fatal("invite")
 	}
 	del := Request{Action: "deleteUser", Name: q.Name, Token: q.Name}

@@ -168,12 +168,14 @@ func (p Panel) pollActivity() panelActivity {
 type sourceSpan struct {
 	start, last int64
 	policy      string
+	reported    bool
 }
 
 var multiSource = map[string]sourceSpan{}
 
 // Keep only continuous samples. Missing panel data breaks the streak.
-func sampleSources(d DB, now int64) {
+func sampleSources(d DB, now int64) bool {
+	dirty := false
 	p := d.Policy.effective()
 	next := map[string]sourceSpan{}
 	if p.Mode != "off" {
@@ -193,12 +195,18 @@ func sampleSources(d DB, now int64) {
 				if span.policy != p.ID || span.start <= u.Protection.Since || now < span.last || now-span.last > 90 {
 					span = sourceSpan{start: now, policy: p.ID}
 				}
+				if !span.reported && now-span.start >= 600 {
+					u.Protection.log(now, "多来源提醒", "同一凭据近期公网 IP 数持续 10 分钟达到阈值，仅供核对，不计异常次数")
+					span.reported = true
+					dirty = true
+				}
 				span.last = now
 				next[t] = span
 			}
 		}
 	}
 	multiSource = next
+	return dirty
 }
 
 func activityWorker() {
@@ -225,7 +233,10 @@ func activityWorker() {
 		}
 		lock.Lock()
 		if d, err := readDB(); err == nil {
-			sampleSources(d, time.Now().Unix())
+			if sampleSources(d, time.Now().Unix()) && save(d) != nil {
+				multiSource = nil
+				log.Print("多来源提醒保存失败")
+			}
 		} else {
 			multiSource = nil
 		}

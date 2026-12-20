@@ -99,7 +99,7 @@ async function api(Action,data={}){
  if(state.me!==me){selected='demo';reg=false;tab=0}
  ;({smtp={},panels:sources={},cdnCount,db,me,mailReady,sender}=state)
  if(expired)return signedOut()
- draw();if(!['state','login','logout'].includes(Action))note(Action==='secureReset'?'链接已重置，等待面板撤销旧凭据':Action==='setNotice'?(db.Notice?.Text?'公告已发布':'公告已撤下'):Action==='clearDevices'?'已清空登记，等待面板同步':Action==='pauseDevice'?'已停用，等待面板同步下线':Action==='resumeDevice'?'已恢复，等待面板同步':Action==='drop'?'已移除，等待面板撤销凭据':Action==='rename'?'用户名已改为 '+me+'，下次请用新用户名登录':Action==='resetSub'?'链接已重置，请复制新链接并在各客户端替换旧地址':Action==='closeAccount'?'账号已注销，所有登录已退出':Action==='deleteUser'?'账号已删除':Action==='register'?'注册成功':'设置已保存')
+ draw();if(!['state','login','logout'].includes(Action))note(Action==='secureReset'?'链接已重置，等待面板撤销旧凭据':Action==='setNotice'?(db.Notice?.Text?'公告已发布':'公告已撤下'):Action==='clearDevices'?'已清空登记，等待面板同步':Action==='pauseDevice'?'已停用，等待面板同步下线':Action==='resumeDevice'?'已恢复，等待面板同步':Action==='drop'?'已移除，等待面板撤销凭据':Action==='rename'?'用户名已改为 '+me+'，下次请用新用户名登录':Action==='resetSub'?'链接已重置，请复制新链接并在各客户端替换旧地址':Action==='closeAccount'?'账号已注销，所有登录已退出':Action==='deleteUser'?'账号已删除':Action==='register'?'注册成功，请等待管理员审核':'设置已保存')
  return true
  }catch(e){if(current())note('操作失败，请刷新重试');console.error(e)}}
 const copy=async t=>{try{await navigator.clipboard.writeText(t);note('已复制')}catch{prompt('请复制',t)}}
@@ -107,11 +107,11 @@ const moreRoutes=p=>p.Extra?p.Extra.split(','):[]
 const routes=p=>[p.TW?'192 → 台湾':'',p.US?'192 → 加州':'',...moreRoutes(p).map(s=>s.replace(/-([^-]+)$/,' → $1'))].filter(Boolean)
 const routeProtocols=(p,r)=>{const v=Object.values(sources).find(s=>r.startsWith(s.Name+' → '));return v?protocols({R:p.R&&v.R,H:p.H&&v.H,X:p.X&&v.X,CDN:p.CDN&&p.X&&v.X&&v.CDN}):[]}
 const protocols=p=>[p.R?'Reality':'',p.H?'HY2':'',p.X?'XHTTP 原始域名':'',...(p.CDN?Array.from({length:cdnCount},(_,i)=>'CDN '+(i+1)):[])].filter(Boolean)
-const status=u=>u.Off?'已停用':u.Until*1000<=Date.now()?'已到期':u.Used>=u.Plan.GB?'已超额':'正常'
+const status=u=>u.AwaitingApproval?'待审核':u.Off?'已停用':u.Until*1000<=Date.now()?'已到期':u.Used>=u.Plan.GB?'已超额':'正常'
 const badge=u=>`<span class="${status(u)=='正常'?'':'warn'}">${status(u)}</span>`
 const count = u => Object.keys(u.Devices || {}).length
 const emailStatus=u=>u.Email?'已绑定邮箱':'未绑定邮箱'
-const date=u=>new Date(u.Until*1000).toLocaleDateString('zh-CN')
+const date=u=>u.AwaitingApproval?'审核通过后开始计时':new Date(u.Until*1000).toLocaleDateString('zh-CN')
 async function mailRequest(button, data){
  const old=button.textContent
  button.disabled=true
@@ -292,7 +292,7 @@ function registrationSettings(){
  return `<div class="grid"><div><section id="registration"><h2>注册方式</h2>
  <label><input type="checkbox" id="needInvite" ${db.NoInvite?'':'checked'}>注册需要邀请码</label>
  <label><input type="checkbox" id="needEmail" ${db.VerifyEmail?'checked':''} ${!mailReady&&!db.VerifyEmail?'disabled':''}>注册需要邮箱验证码</label>
- <small>当前生效　${registrationLabel()}。仅影响新账号。${mailReady?'':'配置发件邮箱后可开启邮箱验证。'}</small>
+ <small>当前生效　${registrationLabel()}。新账号须管理员审核后才能使用订阅。${mailReady?'':'配置发件邮箱后可开启邮箱验证。'}</small>
  <div class="settingsActions"><button class="primary" onclick="saveRegistration()">保存注册方式</button>
  <button onclick="copy(location.origin+'/')">复制用户入口</button></div></section>
  ${inviteSettings()}</div><div>${editor(db.Default)}${smtpForm()}</div></div>`
@@ -302,10 +302,10 @@ function draw(){
  ++panelSyncRun
  document.querySelector('footer').innerText=me?'双向流量合计，刷新查看。请勿转发订阅链接或节点。':'SuperLink · '+registrationLabel()
  $('account').innerHTML=me?`${esc(me==='admin'?db.AdminName:me)}　${me==='admin'?'<button onclick="openAdminRename()">修改用户名</button> <button onclick="openPassword(false)">修改密码</button> ':me!=='demo'?'<button onclick="toggleRename()" aria-controls="renameBox" aria-expanded="false" id="renameButton">修改用户名</button> <button onclick="openPassword(false)">修改密码</button> ':''}<button onclick="api('logout')">退出</button>`:`<a href="${adminPage?'/':'/admin'}">${adminPage?'用户登录':'管理入口'}</a>`
- if(!me){$('app').innerHTML=`<form class="login" onsubmit="event.preventDefault();api(reg?'register':'login',Object.fromEntries(new FormData(this)))"><section><h1>${reg?'创建账号':adminPage?'管理后台':'用户中心'}</h1><p>${reg?'注册后自动分配默认线路':'登录以管理你的订阅和线路'}</p><label>账号<input name="Name" required autocomplete="username" ${adminPage?'placeholder="管理员用户名"':''} ${reg?'pattern="[A-Za-z]{2,24}" title="请使用真实名字的拼音，仅限 2–24 个英文字母" placeholder="例如 zhangsan" aria-describedby="nameHint" autocapitalize="none" spellcheck="false"':''}></label>${reg?'<small id="nameHint">请使用真实名字的拼音，仅限 2–24 个英文字母。</small>':''}<label>密码<input type="password" required name="Password" placeholder="请输入密码" autocomplete="${reg?'new':'current'}-password"></label>${reg?'<small>数字、大小写字母和特殊字符可自由组合，无需混用。建议至少 12 位，最长 72 字节。</small>'+emailFields():''}<button class="primary">${reg?'注册并登录':'登录'}</button>${adminPage?'':`<button type="button" onclick="reg=!reg;draw()">${reg?'已有账号，返回登录':'注册账号'}</button>`}${!adminPage&&!reg?'<button type="button" onclick="openPassword(true)">忘记密码？</button><small id="nameHint"><b>新用户注册</b>　请使用真实名字的拼音，仅限 2–24 个英文字母。例如，张三填写 zhangsan。</small>':''}</section></form>`;return}
+ if(!me){$('app').innerHTML=`<form class="login" onsubmit="event.preventDefault();api(reg?'register':'login',Object.fromEntries(new FormData(this)))"><section><h1>${reg?'创建账号':adminPage?'管理后台':'用户中心'}</h1><p>${reg?'注册后需管理员审核，通过后开通套餐':'登录以管理你的订阅和线路'}</p><label>账号<input name="Name" required autocomplete="username" ${adminPage?'placeholder="管理员用户名"':''} ${reg?'pattern="[A-Za-z]{2,24}" title="请使用真实名字的拼音，仅限 2–24 个英文字母" placeholder="例如 zhangsan" aria-describedby="nameHint" autocapitalize="none" spellcheck="false"':''}></label>${reg?'<small id="nameHint">请使用真实名字的拼音，仅限 2–24 个英文字母。</small>':''}<label>密码<input type="password" required name="Password" placeholder="请输入密码" autocomplete="${reg?'new':'current'}-password"></label>${reg?'<small>数字、大小写字母和特殊字符可自由组合，无需混用。建议至少 12 位，最长 72 字节。</small>'+emailFields():''}<button class="primary">${reg?'注册并登录':'登录'}</button>${adminPage?'':`<button type="button" onclick="reg=!reg;draw()">${reg?'已有账号，返回登录':'注册账号'}</button>`}${!adminPage&&!reg?'<button type="button" onclick="openPassword(true)">忘记密码？</button><small id="nameHint"><b>新用户注册</b>　请使用真实名字的拼音，仅限 2–24 个英文字母。例如，张三填写 zhangsan。</small>':''}</section></form>`;return}
  if(me=='demo'){$('app').innerHTML='<section>原演示账户不下发真实节点。请退出后注册新账号。</section>';return}
  if(me!='admin'){user(db.Users[me]);return}
- let users=Object.values(db.Users).filter(x=>x.Name!='demo'),u=users.find(x=>x.Name==selected)||users[0];selected=u?.Name
+ let users=Object.values(db.Users).filter(x=>x.Name!='demo').sort((a,b)=>Number(!!b.AwaitingApproval)-Number(!!a.AwaitingApproval)),u=users.find(x=>x.Name==selected)||users[0];selected=u?.Name
  $('app').innerHTML=`<article><h1>订阅管理</h1><div class="flex">${[['注册用户',users.length],['已登记设备',users.reduce((s,v)=>s+count(v),0)],['已用流量',users.reduce((s,v)=>s+v.Used,0).toFixed(1)+' GB'],['落地线路',Object.values(sources).reduce((n,v)=>n+(v.Routes?.length||0),0)]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div></article><nav>${['用户与权限','注册默认值','线路与 CDN','VPS 管理','系统更新','公告管理','共享保护'].map((v,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};draw()">${v}</button>`).join('')}<button class="push" onclick="api('state')">刷新</button></nav>`+
  (tab==0?`<div class="grid"><div>${foldCard('adminUsers','用户列表（'+users.length+'）',users.map(v=>`<div class="row userRow"><div><b>${esc(v.Name)}</b>　${badge(v)}<br><small>${emailStatus(v)} · ${routes(v.Plan).map(esc).join(' / ')} · ${+v.Used.toFixed(6)} / ${v.Plan.GB} GB · ${count(v)}/${v.Plan.Max} 台</small>${userActivity(v)}</div><button class="push ${v==u?'primary':''}" data-name="${esc(v.Name)}" onclick="selected=this.dataset.name;draw()">管理</button>${remarkEditor(v)}</div>`).join('')||'<p>暂无注册用户</p>',true)}${u?devices(u):' '}</div>${u?editor(u.Plan,u):'<section>请在注册默认值中配置发件邮箱和注册方式。</section>'}</div>`:tab==1?registrationSettings():tab===6?policyPage(users):tab===5?noticeEditor():tab===4?updateSettings():tab===3?panelList():`<div id="poolRoot"><section>正在加载优选 IP 方案…</section></div>`)
  if(tab===2)openPools()
@@ -385,7 +385,7 @@ function editor(p,u){
   return `<div class="row"><b>${esc(v.Name)}</b>${(v.Routes||[]).map(n=>route(n,n.slice(v.Name.length+1))).join('')}<small>${enabled.join(' / ')||'暂无可用协议'}</small></div>`
  }).join('')
  const missing=[p.TW?'192-台湾':'',p.US?'192-加州':'',...extras].filter(n=>n&&!shown.has(n))
- return `<section><h2>${u?esc(u.Name)+' 的权限':'新用户默认权限'}</h2><div class="fields">${['GB','Max','Days'].map((k,i)=>`<label>${['流量 GB','设备数','周期 / 天'][i]}<input id="${k}" type="number" min="1" max="${[9999,20,3650][i]}" required value="${p[k]}"></label>`).join('')}</div>${panels}${missing.length?`<div class="row"><span class="warn">线路不可用，可取消勾选</span>${missing.map(n=>route(n,n)).join('')}</div>`:''}<div class="row">${check('R','Reality')}${check('H','HY2')}${check('X','XHTTP')}${check('CDN','CDN')}</div>${u?`<label>实测用量 GB<input readonly id="used" type="number" min="0" value="${u.Used}"></label><label><input id="off" type="checkbox" ${u.Off?'checked':''}> 停用账户　·　${date(u)} 到期</label><p><small>周期修改在下次续期生效</small></p>${emailEditor(u)}`:''}<div class="flex"><button class="primary" onclick="savePlan()">保存设置</button>${u?`<button onclick="if(confirm('从今天起按已保存的周期续期，清零截至最后一次同步已入账的流量。尚未同步的流量将计入新周期。确定继续？'))api('renew',{Name:selected})">续期并清零</button><button type="button" style="color:#b42318" data-name="${esc(u.Name)}" onclick="deleteUser(this.dataset.name)">删除账号</button>`:''}</div></section>`}
+ return `<section><h2>${u?esc(u.Name)+' 的权限':'新用户默认权限'}</h2><div class="fields">${['GB','Max','Days'].map((k,i)=>`<label>${['流量 GB','设备数','周期 / 天'][i]}<input id="${k}" type="number" min="1" max="${[9999,20,3650][i]}" required value="${p[k]}"></label>`).join('')}</div>${panels}${missing.length?`<div class="row"><span class="warn">线路不可用，可取消勾选</span>${missing.map(n=>route(n,n)).join('')}</div>`:''}<div class="row">${check('R','Reality')}${check('H','HY2')}${check('X','XHTTP')}${check('CDN','CDN')}</div>${u?`<label>实测用量 GB<input readonly id="used" type="number" min="0" value="${u.Used}"></label><label><input id="off" type="checkbox" ${u.Off?'checked':''}> 停用账户　·　${date(u)} 到期</label><p><small>周期修改在下次续期生效</small></p>${emailEditor(u)}`:''}<div class="flex"><button class="primary" onclick="savePlan()">保存设置</button>${u?`<button ${u.AwaitingApproval?'hidden':''} onclick="if(confirm('未到期则保留剩余天数，已到期则从今天开始。立即按已保存的周期续期，清零截至最后一次同步已入账的流量。尚未同步的流量将计入新周期。确定继续？'))api('renew',{Name:selected})">续期并清零</button><button type="button" style="color:#b42318" data-name="${esc(u.Name)}" onclick="deleteUser(this.dataset.name)">删除账号</button>`:''}</div></section>`}
 function remarkEditor(u){
  const text=esc(u.AdminRemark||'')
  return `<details class="remark" id="remark-${esc(u.Name)}">
@@ -423,7 +423,12 @@ const activityTime=sec=>sec?new Date(sec*1000).toLocaleString('zh-CN',{hour12:fa
 function onlineBadge(status){
  return `<span class="onlineBadge ${status==='在线'?'live':status==='疑似共享'?'risk':''}">${esc(status)}</span>`
 }
+function approveUser(){
+ const u=db.Users[selected]
+ if(confirm('确认开通 '+u.Name+' 的已保存套餐（'+u.Plan.GB+' GB，'+u.Plan.Days+' 天）？'))api('approve',{Name:u.Name,Token:u.DeviceRevision})
+}
 function userActivity(u){
+ if(u.AwaitingApproval)return '<small>请核对邮箱与套餐后开通</small>'
  const list=Object.values(u.Presence||{})
  const online=list.filter(p=>p.Status==='在线').length
  const ips=new Set(list.flatMap(p=>p.IPs||[]))
@@ -452,6 +457,7 @@ function deviceRow(u,t,n){
  <div class="activityLine">${paused?control('恢复设备','resumeDevice'):control('强制下线','pauseDevice')}${control('撤销设备','drop')}</div></div>`
 }
 function devices(u){
+ if(u.AwaitingApproval)return `<section><h2>${esc(u.Name)} · 待审核</h2><p>确认已参与分摊后再开通。套餐从审核通过时开始计时。</p><button class="primary" onclick="approveUser()">审核通过并开通</button></section>`
  return `<section><h2>${esc(u.Name)} · 已登记设备　${count(u)} / ${u.Plan.Max}</h2>
  ${u.Sharing?`<p class="warn">疑似共享：${esc(u.Sharing)}。请结合处理记录核对。</p>`:''}
  ${protectionPanel(u)}
@@ -496,7 +502,7 @@ function policyPage(users){
  <h3>何时计入异常</h3>
  <p>成功更新同一链接时，以下三项至少同时符合两项，且本次出现新的标识或客户端、系统切换。</p>
  <ul><li>24 小时内出现不同的 HWID。</li><li>24 小时内切换客户端或系统至少 3 次。</li><li>同一凭据的近期公网 IP 数持续至少 10 分钟达到设定值。</li></ul>
- <p>间隔从上一次异常信号算起。仅增加设备、升级软件或切换网络不计次。无法可靠识别完全相同的共享配置。</p>
+ <p>间隔从上一次异常信号算起。无需拉取订阅也会记录持续多来源提醒，单独出现不计次。仅增加设备、升级软件或切换网络不计次。无法可靠识别完全相同的共享配置。</p>
  <p>重置会更换个人链接并撤销全部旧节点凭据，所有客户端都要重新导入。面板离线时撤销会延迟。重置后转入人工复核，需恢复监测且冷却结束后才可再次自动重置。</p></section>
  <section><h2>账号处理记录</h2>${users.sort((a,b)=>(b.Protection.Events?.at(-1)?.At||0)-(a.Protection.Events?.at(-1)?.At||0)).map(u=>`<div class="row"><b>${esc(u.Name)}</b><button class="push" data-name="${esc(u.Name)}" onclick="selected=this.dataset.name;tab=0;draw()">管理账号</button></div>${protectionPanel(u)}`).join('')||'暂无用户'}</section></div>`
 }
@@ -563,19 +569,16 @@ function usageGuide(){
  return foldCard('guide','使用说明',`<p>登录后复制自动适配链接，粘贴到客户端的订阅管理中，保存后更新订阅。</p><p>如果客户端无法识别，请选择 v2rayN 或 Clash 对应格式。建议打开客户端自动更新。</p><p>订阅仅供本人使用，请勿转发链接或节点。若链接泄露，请重置订阅并联系管理员。</p>`)
 }
 async function resetSub(button){
- if(!confirm('重置后所有旧订阅地址将立即失效，请重新复制并在客户端中替换。已导入的节点仍可能可用，如有泄露请联系管理员。'))return
+ if(!confirm('重置将清空全部登记，旧订阅立即失效，旧节点随面板同步停用。请在每台设备上重新复制并导入，套餐用量不变。确定重置？'))return
  button.disabled=true
  try{await api('resetSub',{Token:db.Users[me].Sub})}finally{button.disabled=false}
 }
 function subscriptionURL(u,format){
- const url=new URL('/s/'+u.Sub,location.origin)
- if(format!=='auto')url.searchParams.set('format',format)
- url.searchParams.set('device',browserID(u))
- return url.href
+ return new URL('/s/'+u.Sub+'/'+browserID(u)+'/'+format,location.origin).href
 }
 function personal(u){
 const items=[['auto','自动适配','根据客户端选择格式'],['v2rayn','v2rayN','Base64 节点列表'],['clash','Clash','Mihomo · YAML 配置']]
-return `<section><div class="flex"><h2 style="margin:0">个人订阅链接</h2>${me==='demo'?'':'<button class="push" onclick="resetSub(this)">重置订阅链接</button>'}</div><p>请在需要使用的电脑或手机上分别登录本页复制。推荐自动适配，三种格式任选其一，请勿转发。</p>${items.map(([key,name,desc])=>{
+return `<section><div class="flex"><h2 style="margin:0">个人订阅链接</h2>${me==='demo'?'':'<button class="push" onclick="resetSub(this)">重置订阅链接</button>'}</div><p>请在需要使用的电脑或手机上分别登录本页复制。请勿转发。更新失败时先替换为本页新地址并尝试直连更新。更换设备后仍无法更新，可重置订阅并在各端重新导入。</p>${items.map(([key,name,desc])=>{
 const id=key==='auto'?'personalURL':'url-'+key
 return `<div class="row subline"><div style="min-width:168px"><b>${name}</b><small style="display:block">${desc}</small></div><input style="flex:1;min-width:130px;margin:0" type="password" aria-label="${name}订阅链接" autocomplete="off" readonly id="${id}" value="${esc(subscriptionURL(u,key))}"><button onclick="const field=$('${id}');field.type=field.type=='text'?'password':'text';this.textContent=field.type=='text'?'隐藏':'显示'">显示</button><button class="primary" onclick="copy($('${id}').value)">复制${name}链接</button></div>`
 }).join('')}</section>`}
@@ -602,7 +605,9 @@ async function closeAccount(form){
  form.reset()
  try{await api('closeAccount',{Name:me,Token,Password})}finally{button.disabled=false}
 }
-function user(u){let p=u.Plan;$('app').innerHTML=`${resetMessage(u)}${announcement(u)}<section id="renameBox" hidden>
+function user(u){
+ if(u.AwaitingApproval){$('account').querySelector('#renameButton')?.remove();$('app').innerHTML=`<section><h2>账号待审核</h2><p>请联系管理员核对账号。审核通过后套餐开始计时，刷新即可获取订阅。</p><button onclick="api('state')">刷新审核状态</button></section>${closeAccountCard(u)}`;return}
+ let p=u.Plan;$('app').innerHTML=`${resetMessage(u)}${announcement(u)}<section id="renameBox" hidden>
  <h2>修改用户名</h2>
  <p>当前用户名为 ${esc(u.Name)}。修改后请用新用户名和原密码登录，订阅链接和流量保持不变。</p>
  <form id="renameForm" onsubmit="event.preventDefault();api('rename',Object.fromEntries(new FormData(this)))">

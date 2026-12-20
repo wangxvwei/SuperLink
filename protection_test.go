@@ -161,6 +161,9 @@ func TestSourceContinuity(t *testing.T) {
 	if span := multiSource["device"]; span.last-span.start != 600 {
 		t.Fatalf("span %+v", span)
 	}
+	if len(u.Protection.Events) != 1 || len(u.Protection.Hits) != 0 || u.Protection.ResetAt != 0 {
+		t.Fatal("sustained sources should only alert, without subscription updates")
+	}
 	sampleSources(d, now+700)
 	if len(multiSource) > 0 {
 		t.Fatal("stale sample")

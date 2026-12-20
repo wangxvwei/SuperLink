@@ -171,6 +171,21 @@ func subscription(w http.ResponseWriter, r *http.Request) {
 	code, personal := strings.CutPrefix(r.URL.Path, "/s/")
 	if !personal {
 		code = strings.TrimPrefix(code, "/sub/")
+	} else if strings.Contains(code, "/") {
+		// Use the same binding and history keys as existing query-style links.
+		parts := strings.Split(code, "/")
+		query := r.URL.Query()
+		if len(parts) != 3 || len(parts[1]) != 32 || parts[2] == "" || query.Has("device") || query.Has("format") {
+			http.NotFound(w, r)
+			return
+		}
+		code = parts[0]
+		query.Set("device", parts[1])
+		query.Set("format", parts[2])
+		r = r.Clone(r.Context())
+		r.URL.Path = "/s/" + code
+		r.URL.RawPath = ""
+		r.URL.RawQuery = query.Encode()
 	}
 	if len(code) != 48 || (r.Method != "GET" && r.Method != "HEAD") {
 		http.NotFound(w, r)
@@ -247,7 +262,7 @@ func subscription(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "device disabled", 403)
 			return nil, nil
 		}
-		if r.Method == "HEAD" || personal && (r.Header.Get("Sec-Fetch-Dest") == "document" || strings.Contains(r.Header.Get("Accept"), "text/html")) {
+		if r.Method == "HEAD" || personal && r.Header.Get("Sec-Fetch-Dest") == "document" {
 			if r.Method != "HEAD" {
 				w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 				fmt.Fprint(w, "请复制此地址到客户端的订阅管理中，添加后更新订阅。")
@@ -306,14 +321,23 @@ func subscription(w http.ResponseWriter, r *http.Request) {
 		}
 		return user, pools.ips()
 	}
-	end := time.Now().Add(20 * time.Second)
+	start := time.Now()
+	end := start.Add(20 * time.Second)
 	for {
 		user, ips := lookup()
 		if user == nil {
 			return
 		}
-		if user.ready(token) {
-			lines := links(*user, token, ips)
+		// Do not let one slow panel exhaust the client timeout when another is ready.
+		ready := user.ready(token)
+		var lines []string
+		if ready || time.Since(start) >= 4*time.Second {
+			lines = links(*user, token, ips)
+		}
+		if len(lines) > 0 {
+			if !ready {
+				w.Header().Set("X-SuperLink-Partial", "1")
+			}
 			var body []byte
 			if format == "clash" {
 				var err error

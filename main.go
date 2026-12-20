@@ -39,33 +39,34 @@ type Plan struct {
 	TW, US, R, H, X, CDN bool
 }
 type User struct {
-	Protection     Protection
-	History        []Visit                        `json:",omitempty"`
-	Sharing        string                         `json:",omitempty"`
-	DeviceRevision string                         `json:",omitempty"`
-	PanelLinks     map[string]map[string][]string `json:",omitempty"`
-	PanelBytes     map[string]int64               `json:",omitempty"`
-	PanelBase      map[string]int64
-	SyncID         string `json:",omitempty"`
-	Email          string `json:",omitempty"`
-	AdminRemark    string `json:",omitempty"`
-	Sub            string
-	Auto           map[string]bool `json:",omitempty"`
-	Total, Base    int64
-	Links          map[string][]string `json:",omitempty"`
-	Bound          map[string]string   `json:",omitempty"`
-	Usage          map[string]int64
-	Name           string
-	Plan           Plan
-	Used           float64
-	Until          int64
-	Off            bool
-	Devices        map[string]string
-	Fetch          map[string]FetchInfo `json:",omitempty"`
-	Paused         map[string]bool      `json:",omitempty"`
-	Presence       map[string]Presence  `json:",omitempty"` // Response only.
-	Hash           string               `json:",omitempty"`
-	LegacyUsage    bool                 `json:",omitempty"` // Response only, no per-device renewal snapshot.
+	AwaitingApproval bool `json:",omitempty"`
+	Protection       Protection
+	History          []Visit                        `json:",omitempty"`
+	Sharing          string                         `json:",omitempty"`
+	DeviceRevision   string                         `json:",omitempty"`
+	PanelLinks       map[string]map[string][]string `json:",omitempty"`
+	PanelBytes       map[string]int64               `json:",omitempty"`
+	PanelBase        map[string]int64
+	SyncID           string `json:",omitempty"`
+	Email            string `json:",omitempty"`
+	AdminRemark      string `json:",omitempty"`
+	Sub              string
+	Auto             map[string]bool `json:",omitempty"`
+	Total, Base      int64
+	Links            map[string][]string `json:",omitempty"`
+	Bound            map[string]string   `json:",omitempty"`
+	Usage            map[string]int64
+	Name             string
+	Plan             Plan
+	Used             float64
+	Until            int64
+	Off              bool
+	Devices          map[string]string
+	Fetch            map[string]FetchInfo `json:",omitempty"`
+	Paused           map[string]bool      `json:",omitempty"`
+	Presence         map[string]Presence  `json:",omitempty"` // Response only.
+	Hash             string               `json:",omitempty"`
+	LegacyUsage      bool                 `json:",omitempty"` // Response only, no per-device renewal snapshot.
 }
 type Notice struct{ ID, Text string }
 type DB struct {
@@ -174,7 +175,7 @@ func (p Plan) ok() bool {
 	return p.GB > 0 && p.GB <= 9999 && p.Max > 0 && p.Max <= 20 && p.Days > 0 && p.Days <= 3650 && (p.TW || p.US || p.Extra != "") && p.validPanels() && (p.R || p.H || p.X) && (!p.CDN || p.X)
 }
 func (u User) active() bool {
-	return !u.Off && u.Used < float64(u.Plan.GB) && u.Until > time.Now().Unix()
+	return !u.AwaitingApproval && !u.Off && u.Used < float64(u.Plan.GB) && u.Until > time.Now().Unix()
 }
 func isJSON(r *http.Request) bool {
 	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
@@ -298,7 +299,7 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		me = ""
 	}
 	switch q.Action {
-	case "setPolicy", "exempt", "monitor", "secureReset", "history", "setNotice", "clearDevices", "drop", "pauseDevice", "resumeDevice", "adminRename", "adminPassword", "inviteMode", "deleteUser", "default", "edit", "renew", "setInvite", "rotateInvite", "setEmail", "setRemark":
+	case "approve", "setPolicy", "exempt", "monitor", "secureReset", "history", "setNotice", "clearDevices", "drop", "pauseDevice", "resumeDevice", "adminRename", "adminPassword", "inviteMode", "deleteUser", "default", "edit", "renew", "setInvite", "rotateInvite", "setEmail", "setRemark":
 		if me != "admin" {
 			status := http.StatusBadRequest
 			if q.Action == "setInvite" || q.Action == "rotateInvite" || q.Action == "setEmail" || q.Action == "setRemark" {
@@ -350,7 +351,7 @@ func serve(w http.ResponseWriter, r *http.Request) {
 				fail("验证码错误或已失效，请检查邮箱和验证码")
 				return
 			}
-			d.Users[q.Name] = &User{Name: q.Name, SyncID: identifier(key()), Email: q.Email, Sub: key(), Plan: d.Default, Until: time.Now().Unix() + int64(d.Default.Days)*86400, Hash: hash(q.Password), Devices: map[string]string{}, PanelBase: map[string]int64{}}
+			d.Users[q.Name] = &User{Name: q.Name, SyncID: identifier(key()), Email: q.Email, Sub: key(), Plan: d.Default, AwaitingApproval: true, Hash: hash(q.Password), Devices: map[string]string{}, PanelBase: map[string]int64{}}
 			if save(d) != nil {
 				fail("注册保存失败，请重试")
 				return
@@ -380,6 +381,14 @@ func serve(w http.ResponseWriter, r *http.Request) {
 	var oldResetKey string
 	switch q.Action {
 	case "state", "logout", "register", "login":
+	case "approve":
+		v := d.Users[q.Name]
+		if v == nil || !v.AwaitingApproval || q.Name == "demo" || q.Token != v.deviceRevision() || v.Off || !v.Plan.ok() {
+			fail("请刷新并检查待审核账号、套餐和可用线路")
+			return
+		}
+		v.AwaitingApproval = false
+		v.Until = time.Now().Unix() + int64(v.Plan.Days)*86400
 	case "setPolicy":
 		if q.Policy == nil || !q.Policy.valid() || q.Token != d.Policy.ID {
 			fail("设置无效或已变化，请刷新后重试")
@@ -625,7 +634,11 @@ func serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		v := d.Users[q.Name]
-		v.Until = time.Now().Unix() + int64(v.Plan.Days)*86400
+		if v.AwaitingApproval {
+			fail("请先审核账号")
+			return
+		}
+		v.Until = max(v.Until, time.Now().Unix()) + int64(v.Plan.Days)*86400
 		v.Base = v.Total
 		v.Used = 0
 		v.PanelBase = maps.Clone(v.PanelBytes)
@@ -643,14 +656,13 @@ func serve(w http.ResponseWriter, r *http.Request) {
 			fail("订阅链接已变更，请刷新页面")
 			return
 		}
+		if u.AwaitingApproval || len(u.Paused) > 0 || u.Off {
+			fail("当前账号或设备受限，请联系管理员")
+			return
+		}
 		u.Sub = key()
-		// Retire legacy /sub/ URLs without changing device IDs or their node credentials.
-		if u.Auto == nil {
-			u.Auto = make(map[string]bool)
-		}
-		for t := range u.Devices {
-			u.Auto[t] = true
-		}
+		u.clearDevices()
+		u.Protection.log(time.Now().Unix(), "本人重置", "旧节点等待同步撤销")
 	case "drop", "pauseDevice", "resumeDevice":
 		u = d.Users[q.Name]
 		if u == nil || u.Name == "demo" || u.Devices[q.Token] == "" {
@@ -734,7 +746,10 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		if u != nil {
 			plan := u.Plan
 			plan.Max = 0
-			users[me] = map[string]any{"Name": u.Name, "Email": u.Email, "Plan": plan, "Used": u.Used, "Until": u.Until, "Off": u.Off, "Sub": u.Sub, "Profile": identifier("profile:" + u.syncID()), "ResetAt": u.Protection.ResetAt}
+			if u.AwaitingApproval {
+				u.Sub = ""
+			}
+			users[me] = map[string]any{"Name": u.Name, "Email": u.Email, "Plan": plan, "Used": u.Used, "Until": u.Until, "Off": u.Off, "Sub": u.Sub, "Profile": identifier("profile:" + u.syncID()), "ResetAt": u.Protection.ResetAt, "AwaitingApproval": u.AwaitingApproval}
 		}
 		public := map[string]any{"NoInvite": d.NoInvite, "VerifyEmail": d.VerifyEmail, "Users": users}
 		if u != nil {
@@ -751,6 +766,7 @@ func serve(w http.ResponseWriter, r *http.Request) {
 			v.Sharing = v.sharing(now)
 			v.History = nil
 			v.DeviceRevision = v.deviceRevision()
+
 			v.Protection.expire(d.Policy, now)
 			if v.Links == nil {
 				v.Links = map[string][]string{}

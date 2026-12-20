@@ -89,13 +89,16 @@ func TestAutomaticSubscription(t *testing.T) {
 			t.Fatal("reset URL", suffix)
 		}
 	}
-	if fetch("GET", "/sub/"+legacy, "a") != 404 || fetch("GET", "/s/"+next, "b") != 200 || fetch("GET", "/s/"+next, "c") != 403 {
-		t.Fatal("device binding")
+	if fetch("GET", "/sub/"+legacy, "a") != 404 {
+		t.Fatal("legacy URL survived")
 	}
 	d, _ = readDB()
 	u = d.Users["test"]
-	if len(u.Devices) != 2 || u.Total != 1000000000 || u.Used != 1 {
-		t.Fatal("reset altered usage or devices")
+	if len(u.Devices) != 0 || len(u.Links) != 0 || u.Total != 1000000000 || u.Used != 1 {
+		t.Fatal("reset did not clear devices or altered usage")
+	}
+	if _, ok := u.allocate(identifier("c"), "phone"); !ok {
+		t.Fatal("new device rejected after reset")
 	}
 }
 
@@ -193,6 +196,10 @@ func TestCopiedSubscriptionDevices(t *testing.T) {
 	d.Users["alice"] = u
 	batchSave(t, d)
 	one, two := get(win, "", 200), get(mac, "", 200)
+	if get(base+"/"+a+"/v2rayn", "", 200) != one || get(base+"/"+b+"/auto", "", 200) != two {
+		t.Fatal("path-based links did not reuse bindings")
+	}
+	get(base+"/"+a+"/auto?device="+b, "", 404)
 	if one == "" || two == "" || one == two || one != get(win+"&format=v2rayn", "", 200) {
 		t.Fatal("subscription data crossed devices")
 	}
