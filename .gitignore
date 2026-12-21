@@ -19,6 +19,7 @@
 !/cdn_recommend.go
 !/cdn_types.go
 !/index.html
+!/favicon.svg
 !/cdn.js
 !/*_test.go
 !/node/

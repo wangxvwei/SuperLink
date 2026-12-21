@@ -29,6 +29,9 @@ import (
 //go:embed index.html
 var page []byte
 
+//go:embed favicon.svg
+var favicon []byte
+
 //go:embed cdn.js
 var poolJS []byte
 
@@ -242,6 +245,11 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		return
 	case "/api/v1/update/check", "/api/v1/update/apply":
 		updateAPI(w, r)
+		return
+	}
+	if r.URL.Path == "/favicon.svg" {
+		w.Header().Set("Content-Type", "image/svg+xml")
+		w.Write(favicon)
 		return
 	}
 	if r.URL.Path == "/cdn.js" {

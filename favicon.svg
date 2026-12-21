@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>SuperLink</title>
+  <defs>
+    <linearGradient id="blue" x2=".75" y2="1">
+      <stop stop-color="#357aff"/>
+      <stop offset="1" stop-color="#183ab9"/>
+    </linearGradient>
+    <path id="link" d="M54 11H30a16 16 0 0 0-16 16c0 6 2.5 10 7 13l7.5-7.5A5.6 5.6 0 0 1 30 21.5h13.5Z"/>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#blue)"/>
+  <use href="#link" fill="white"/>
+  <use href="#link" transform="rotate(180 32 32)" fill="#70f4ed"/>
+</svg>
