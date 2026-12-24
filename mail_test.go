@@ -142,3 +142,91 @@ func TestRegistration(t *testing.T) {
 	call(mode, true, 200)
 	call(q, false, 400)
 }
+
+func TestNoApprovalRegistration(t *testing.T) {
+	testDir(t)
+	d := DB{NoInvite: true, Users: map[string]*User{}, Default: Plan{Days: 30, GB: 10, Max: 2, US: true, R: true}}
+	if err := save(d); err != nil {
+		t.Fatal(err)
+	}
+	sessions["boss"] = "admin"
+	defer func() {
+		clear(sessions)
+	}()
+	call := func(q Request, admin bool, status int) *httptest.ResponseRecorder {
+		t.Helper()
+		b, _ := json.Marshal(q)
+		r := httptest.NewRequest("POST", "/api", bytes.NewReader(b))
+		r.Header.Set("Content-Type", "application/json")
+		if admin {
+			r.Header.Set("Cookie", "superlink=boss")
+		}
+		w := httptest.NewRecorder()
+		serve(w, r)
+		if w.Code != status {
+			t.Fatalf("%s got %d: %s", q.Action, w.Code, w.Body.String())
+		}
+		return w
+	}
+	parseResp := func(w *httptest.ResponseRecorder) (bool, map[string]map[string]any) {
+		t.Helper()
+		var out struct {
+			DB struct {
+				NoApproval bool
+				Users      map[string]map[string]any
+			} `json:"db"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out.DB.NoApproval, out.DB.Users
+	}
+
+	// Default (NoApproval=false): new account awaits admin approval and gets no subscription link yet.
+	w := call(Request{Action: "register", Name: "Alice", Password: key()}, false, 200)
+	noApproval, users := parseResp(w)
+	if noApproval || users["Alice"]["Sub"] != "" || users["Alice"]["AwaitingApproval"] != true {
+		t.Fatalf("expected pending approval by default: noApproval=%v user=%+v", noApproval, users["Alice"])
+	}
+	d, _ = readDB()
+	if !d.Users["Alice"].AwaitingApproval || d.Users["Alice"].Until != 0 || d.Users["Alice"].active() {
+		t.Fatal("default registration should stay pending")
+	}
+
+	// Non-admin cannot change NoApproval; admin can turn off approval requirement.
+	on, off := true, false
+	call(Request{Action: "inviteMode", NoInvite: &on, VerifyEmail: &off, NoApproval: &on}, false, 400)
+	call(Request{Action: "inviteMode", NoInvite: &on, VerifyEmail: &off, NoApproval: &on}, true, 200)
+
+	// Calling inviteMode without NoApproval preserves the current NoApproval setting.
+	call(Request{Action: "inviteMode", NoInvite: &on, VerifyEmail: &off}, true, 200)
+	d, _ = readDB()
+	if !d.NoApproval {
+		t.Fatal("omitting NoApproval should preserve current value")
+	}
+	// Previously pending user must remain pending until explicitly approved.
+	if !d.Users["Alice"].AwaitingApproval {
+		t.Fatal("existing pending user should not be auto-approved")
+	}
+
+	// New registration with NoApproval=true is active immediately with plan duration and subscription link.
+	before := time.Now().Unix()
+	w = call(Request{Action: "register", Name: "Bob", Password: key()}, false, 200)
+	noApproval, users = parseResp(w)
+	if !noApproval || users["Bob"]["AwaitingApproval"] != false || users["Bob"]["Sub"] == "" {
+		t.Fatalf("expected auto-approved user: noApproval=%v user=%+v", noApproval, users["Bob"])
+	}
+	d, _ = readDB()
+	bob := d.Users["Bob"]
+	if bob.AwaitingApproval || !bob.active() || bob.Until < before+int64(d.Default.Days)*86400-5 {
+		t.Fatalf("auto-approved user not active with expected Until: %+v", bob)
+	}
+
+	// Turning approval back on affects subsequent registrations.
+	call(Request{Action: "inviteMode", NoInvite: &on, VerifyEmail: &off, NoApproval: &off}, true, 200)
+	w = call(Request{Action: "register", Name: "Carol", Password: key()}, false, 200)
+	noApproval, users = parseResp(w)
+	if noApproval || users["Carol"]["Sub"] != "" || users["Carol"]["AwaitingApproval"] != true {
+		t.Fatalf("expected pending approval after re-enabling: noApproval=%v user=%+v", noApproval, users["Carol"])
+	}
+}

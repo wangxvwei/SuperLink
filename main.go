@@ -77,6 +77,7 @@ type DB struct {
 	Notice        Notice
 	VerifyEmail   bool
 	NoInvite      bool
+	NoApproval    bool `json:",omitempty"`
 	Last          int64
 	Default       Plan
 	Users         map[string]*User
@@ -95,6 +96,7 @@ type Request struct {
 	TargetEmail                           *string
 	AdminRemark                           *string
 	NoInvite                              *bool
+	NoApproval                            *bool
 	Action, Name, Password, Invite, Token string
 	Plan                                  Plan
 	Off                                   bool
@@ -359,7 +361,11 @@ func serve(w http.ResponseWriter, r *http.Request) {
 				fail("验证码错误或已失效，请检查邮箱和验证码")
 				return
 			}
-			d.Users[q.Name] = &User{Name: q.Name, SyncID: identifier(key()), Email: q.Email, Sub: key(), Plan: d.Default, AwaitingApproval: true, Hash: hash(q.Password), Devices: map[string]string{}, PanelBase: map[string]int64{}}
+			user := &User{Name: q.Name, SyncID: identifier(key()), Email: q.Email, Sub: key(), Plan: d.Default, AwaitingApproval: !d.NoApproval, Hash: hash(q.Password), Devices: map[string]string{}, PanelBase: map[string]int64{}}
+			if d.NoApproval {
+				user.Until = time.Now().Unix() + int64(d.Default.Days)*86400
+			}
+			d.Users[q.Name] = user
 			if save(d) != nil {
 				fail("注册保存失败，请重试")
 				return
@@ -597,6 +603,9 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		}
 		d.VerifyEmail = *q.VerifyEmail
 		d.NoInvite = *q.NoInvite
+		if q.NoApproval != nil {
+			d.NoApproval = *q.NoApproval
+		}
 	case "deleteUser", "closeAccount":
 		if q.Action == "closeAccount" {
 			if admin || u == nil || me == "demo" || q.Name != me || q.Token != me {
@@ -761,7 +770,7 @@ func serve(w http.ResponseWriter, r *http.Request) {
 			}
 			users[me] = map[string]any{"Name": u.Name, "Email": u.Email, "Plan": u.Plan, "Used": u.Used, "Until": u.Until, "Off": u.Off, "Sub": u.Sub, "Profile": identifier("profile:" + u.syncID()), "ResetAt": u.Protection.ResetAt, "AwaitingApproval": u.AwaitingApproval}
 		}
-		public := map[string]any{"NoInvite": d.NoInvite, "VerifyEmail": d.VerifyEmail, "Users": users}
+		public := map[string]any{"NoInvite": d.NoInvite, "VerifyEmail": d.VerifyEmail, "NoApproval": d.NoApproval, "Users": users}
 		if u != nil {
 			public["Notice"] = d.Notice
 		}

@@ -100,7 +100,7 @@ async function api(Action,data={}){
  if(state.me!==me){selected='demo';reg=false;tab=0}
  ;({smtp={},panels:sources={},cdnCount,db,me,mailReady,sender}=state)
  if(expired)return signedOut()
- draw();if(!['state','login','logout'].includes(Action))note(Action==='secureReset'?'链接已重置，等待面板撤销旧凭据':Action==='setNotice'?(db.Notice?.Text?'公告已发布':'公告已撤下'):Action==='clearDevices'?'已清空登记，等待面板同步':Action==='pauseDevice'?'已停用，等待面板同步下线':Action==='resumeDevice'?'已恢复，等待面板同步':Action==='drop'?'已移除，等待面板撤销凭据':Action==='rename'?'用户名已改为 '+me+'，下次请用新用户名登录':Action==='resetSub'?'链接已重置，请复制新链接并在各客户端替换旧地址':Action==='closeAccount'?'账号已注销，所有登录已退出':Action==='deleteUser'?'账号已删除':Action==='register'?'注册成功，请等待管理员审核':'设置已保存')
+ draw();if(!['state','login','logout'].includes(Action))note(Action==='secureReset'?'链接已重置，等待面板撤销旧凭据':Action==='setNotice'?(db.Notice?.Text?'公告已发布':'公告已撤下'):Action==='clearDevices'?'已清空登记，等待面板同步':Action==='pauseDevice'?'已停用，等待面板同步下线':Action==='resumeDevice'?'已恢复，等待面板同步':Action==='drop'?'已移除，等待面板撤销凭据':Action==='rename'?'用户名已改为 '+me+'，下次请用新用户名登录':Action==='resetSub'?'链接已重置，请复制新链接并在各客户端替换旧地址':Action==='closeAccount'?'账号已注销，所有登录已退出':Action==='deleteUser'?'账号已删除':Action==='register'?(db.Users?.[me]?.AwaitingApproval?'注册成功，请等待管理员审核':'注册成功，已自动开通默认套餐'):'设置已保存')
  return true
  }catch(e){if(current())note('操作失败，请刷新重试');console.error(e)}}
 const copy=async t=>{try{await navigator.clipboard.writeText(t);note('已复制')}catch{prompt('请复制',t)}}
@@ -201,9 +201,10 @@ function registrationLabel(){
  return [db.NoInvite?'':'邀请码',db.VerifyEmail?'邮箱验证':''].filter(Boolean).join(' + ')||'开放注册'
 }
 function saveRegistration(){
- const NoInvite=!$('needInvite').checked, VerifyEmail=$('needEmail').checked
- if(NoInvite&&!VerifyEmail&&!confirm('任何人都能直接注册并使用默认线路，确认开放注册？'))return
- api('inviteMode',{NoInvite,VerifyEmail})
+ const NoInvite=!$('needInvite').checked, VerifyEmail=$('needEmail').checked, NoApproval=!$('needApproval').checked
+ if(NoInvite&&NoApproval&&!confirm(VerifyEmail?'未开启邀请码且关闭管理员审核，任何邮箱注册后都将直接开通默认套餐，确认保存？':'任何人都能直接注册并使用默认线路，确认开放注册？'))return
+ if(NoInvite&&!VerifyEmail&&!NoApproval&&!confirm('任何人都能直接注册账号（需管理员审核后开通），确认开放注册？'))return
+ api('inviteMode',{NoInvite,VerifyEmail,NoApproval})
 }
 function deleteUser(name){
  const Token=prompt('删除后此账号无法登录，订阅链接将失效，节点将在下次同步时停用。请输入用户名 '+name+' 确认删除。')
@@ -293,7 +294,8 @@ function registrationSettings(){
  return `<div class="grid"><div><section id="registration"><h2>注册方式</h2>
  <label><input type="checkbox" id="needInvite" ${db.NoInvite?'':'checked'}>注册需要邀请码</label>
  <label><input type="checkbox" id="needEmail" ${db.VerifyEmail?'checked':''} ${!mailReady&&!db.VerifyEmail?'disabled':''}>注册需要邮箱验证码</label>
- <small>当前生效　${registrationLabel()}。新账号须管理员审核后才能使用订阅。${mailReady?'':'配置发件邮箱后可开启邮箱验证。'}</small>
+ <label><input type="checkbox" id="needApproval" ${db.NoApproval?'':'checked'}>新账号需要管理员审核</label>
+ <small>当前生效　${registrationLabel()}。${db.NoApproval?'新账号注册后将按默认套餐自动开通。':'新账号须管理员审核后才能使用订阅。'}${mailReady?'':'配置发件邮箱后可开启邮箱验证。'}</small>
  <div class="settingsActions"><button class="primary" onclick="saveRegistration()">保存注册方式</button>
  <button onclick="copy(location.origin+'/')">复制用户入口</button></div></section>
  ${inviteSettings()}</div><div>${editor(db.Default)}${smtpForm()}</div></div>`
@@ -303,7 +305,7 @@ function draw(){
  ++panelSyncRun
  document.querySelector('footer').innerText=me?'双向流量合计，刷新查看。请勿转发订阅链接或节点。':'SuperLink · '+registrationLabel()
  $('account').innerHTML=me?`${esc(me==='admin'?db.AdminName:me)}　${me==='admin'?'<button onclick="openAdminRename()">修改用户名</button> <button onclick="openPassword(false)">修改密码</button> ':me!=='demo'?'<button onclick="toggleRename()" aria-controls="renameBox" aria-expanded="false" id="renameButton">修改用户名</button> <button onclick="openPassword(false)">修改密码</button> ':''}<button onclick="api('logout')">退出</button>`:`<a href="${adminPage?'/':'/admin'}">${adminPage?'用户登录':'管理入口'}</a>`
- if(!me){$('app').innerHTML=`<form class="login" onsubmit="event.preventDefault();api(reg?'register':'login',Object.fromEntries(new FormData(this)))"><section><h1>${reg?'创建账号':adminPage?'管理后台':'用户中心'}</h1><p>${reg?'注册后需管理员审核，通过后开通套餐':'登录以管理你的订阅和线路'}</p><label>账号<input name="Name" required autocomplete="username" ${adminPage?'placeholder="管理员用户名"':''} ${reg?'pattern="[A-Za-z]{2,24}" title="请使用真实名字的拼音，仅限 2–24 个英文字母" placeholder="例如 zhangsan" aria-describedby="nameHint" autocapitalize="none" spellcheck="false"':''}></label>${reg?'<small id="nameHint">请使用真实名字的拼音，仅限 2–24 个英文字母。</small>':''}<label>密码<input type="password" required name="Password" placeholder="请输入密码" autocomplete="${reg?'new':'current'}-password"></label>${reg?'<small>数字、大小写字母和特殊字符可自由组合，无需混用。建议至少 12 位，最长 72 字节。</small>'+emailFields():''}<button class="primary">${reg?'注册并登录':'登录'}</button>${adminPage?'':`<button type="button" onclick="reg=!reg;draw()">${reg?'已有账号，返回登录':'注册账号'}</button>`}${!adminPage&&!reg?'<button type="button" onclick="openPassword(true)">忘记密码？</button><small id="nameHint"><b>新用户注册</b>　请使用真实名字的拼音，仅限 2–24 个英文字母。例如，张三填写 zhangsan。</small>':''}</section></form>`;return}
+ if(!me){$('app').innerHTML=`<form class="login" onsubmit="event.preventDefault();api(reg?'register':'login',Object.fromEntries(new FormData(this)))"><section><h1>${reg?'创建账号':adminPage?'管理后台':'用户中心'}</h1><p>${reg?(db.NoApproval?'注册后将按默认套餐自动开通':'注册后需管理员审核，通过后开通套餐'):'登录以管理你的订阅和线路'}</p><label>账号<input name="Name" required autocomplete="username" ${adminPage?'placeholder="管理员用户名"':''} ${reg?'pattern="[A-Za-z]{2,24}" title="请使用真实名字的拼音，仅限 2–24 个英文字母" placeholder="例如 zhangsan" aria-describedby="nameHint" autocapitalize="none" spellcheck="false"':''}></label>${reg?'<small id="nameHint">请使用真实名字的拼音，仅限 2–24 个英文字母。</small>':''}<label>密码<input type="password" required name="Password" placeholder="请输入密码" autocomplete="${reg?'new':'current'}-password"></label>${reg?'<small>数字、大小写字母和特殊字符可自由组合，无需混用。建议至少 12 位，最长 72 字节。</small>'+emailFields():''}<button class="primary">${reg?'注册并登录':'登录'}</button>${adminPage?'':`<button type="button" onclick="reg=!reg;draw()">${reg?'已有账号，返回登录':'注册账号'}</button>`}${!adminPage&&!reg?'<button type="button" onclick="openPassword(true)">忘记密码？</button><small id="nameHint"><b>新用户注册</b>　请使用真实名字的拼音，仅限 2–24 个英文字母。例如，张三填写 zhangsan。</small>':''}</section></form>`;return}
  if(me=='demo'){$('app').innerHTML='<section>原演示账户不下发真实节点。请退出后注册新账号。</section>';return}
  if(me!='admin'){user(db.Users[me]);return}
  let users=Object.values(db.Users).filter(x=>x.Name!='demo').sort((a,b)=>Number(!!b.AwaitingApproval)-Number(!!a.AwaitingApproval)),u=users.find(x=>x.Name==selected)||users[0];selected=u?.Name
