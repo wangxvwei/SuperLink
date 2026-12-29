@@ -1,68 +1,233 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SuperLink</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#172a46;font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif}header,main{width:min(1100px,93%);margin:auto}header,.row,nav,.flex{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{padding:22px 0}strong{font-size:22px;letter-spacing:-.6px}strong i{background:#285bea;color:white;display:inline-block;text-align:center;border-radius:11px;width:36px;margin-right:9px}.push{margin-left:auto}small,p,label{color:#596d88}small{font-size:13px}h1,h2,p{margin:0 0 13px}h1{font-size:27px}h2{font-size:18px}section,article{background:white;padding:24px;border-radius:19px;border:1px solid #e2e8f2;margin-bottom:18px;box-shadow:0 6px 18px #213b7405}article{color:white;background:radial-gradient(circle at 92% 135%,transparent 105px,#ffffff14 106px 145px,transparent 146px 180px,#ffffff0d 181px 228px,transparent 229px),linear-gradient(115deg,#122e63,#315bcb);border:0;padding:28px}article small{color:#d4e4ff}article b{font-size:32px;display:block}article .flex{gap:9%;row-gap:12px}button,input,select{font:inherit;padding:9px 15px;border:1px solid #d8e1f0;border-radius:10px;background:#fff;color:inherit;max-width:100%}button{cursor:pointer;font-weight:600;color:#254984}button:hover{background:#edf3ff}.primary,nav .on{background:#285bea;color:white;border-color:#285bea}.primary:hover{background:#184acb}input:not([type=checkbox]){display:block;width:100%;margin:5px 0 14px}input[type=checkbox]{accent-color:#285bea;width:17px;height:17px;vertical-align:middle}label{display:block;font-size:14px}.row{border-top:1px solid #ecf0f6;padding:15px 0}.row:last-child{padding-bottom:0}.grid{display:grid;grid-template-columns:1.25fr 1fr;gap:18px}.grid>*{min-width:0}nav{margin-bottom:18px}nav button{border:0;background:transparent}span{display:inline-block;padding:3px 10px;font-size:13px;border-radius:7px;color:#145e55;background:#dff6f0}.warn{color:#945115;background:#fff0d9}form.login{max-width:420px;margin:7vh auto}form.login button{width:100%;margin-top:10px}.fields{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.meter{height:8px;background:#ffffff36;border-radius:5px;margin:13px 0}.meter div{height:100%;background:#65ead0;border-radius:5px}footer{padding:8px 0 35px;color:#647790;font-size:13px}#msg{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#172a46;color:white;border-radius:12px;padding:12px 20px;z-index:2}#msg:empty{display:none}a{color:#285bea}b,code{overflow-wrap:anywhere}button:disabled{opacity:.45;cursor:default}@media(max-width:760px){.subline>div{width:100%}.subline input{flex-basis:100%!important}.subline .primary{flex:1}.grid{display:block}section,article{padding:17px}article b{font-size:23px}.row{gap:8px}button,nav button{padding:8px 10px}nav{gap:4px}h1{font-size:23px}header{gap:6px}strong{font-size:18px}.fields input{padding:7px}#msg{width:90%}}
-.remark textarea,#smtpForm select,#poolRoot textarea,#poolRoot label select{display:block;width:100%;margin:6px 0 12px;border:1px solid #d8e1f0;border-radius:10px;background:white;color:inherit;padding:9px;font:inherit;resize:vertical}
-#poolRoot textarea{font:14px/1.65 Consolas,monospace}#poolRoot .grid{align-items:start;grid-template-columns:1fr 1fr}
-#poolRoot .fields>*{min-width:0}#poolRoot h2{margin:0 0 8px}#poolRoot .flex{margin:6px 0 12px}
-#poolRoot code{background:#eff5ff;color:#224597;padding:6px 10px;border-radius:8px}
-#poolRoot table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}#poolRoot td,#poolRoot th{text-align:left;padding:9px;border-bottom:1px solid #e2e8f2}
-#poolRoot [hidden]{display:none}#poolRoot select{min-width:0}#poolRoot input[type=checkbox]{width:auto;margin:0}
-@media(max-width:580px){#poolRoot .fields{grid-template-columns:1fr 1fr}#poolRoot .fields label:first-child{grid-column:1/-1}#choosePool{flex-basis:100%!important}}
-.deviceRow{padding:16px 0;border-top:1px solid #ecf0f6;overflow-wrap:anywhere}
-.deviceRow small{display:block;line-height:1.7}
-.activityLine{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
-.onlineBadge{display:inline-flex;align-items:center;gap:5px;background:#eef2f8;color:#475569;border-radius:1em;padding:3px 9px;font-size:12px;font-weight:600}
-.onlineBadge:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
-.onlineBadge.live{color:#09654d;background:#def7ed}
-.onlineBadge.risk{color:#a22c17;background:#fff0e9}
+:root{--blue:#285bea;--ink:#172a46;--muted:#586d89;--border:#e2e8f2;--wash:#f3f6fb;--gradient:linear-gradient(110deg,#122e63,#2c57c8)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--wash);color:var(--ink);font:13.5px/1.45 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+header,main{width:min(1260px,95%);margin-inline:auto}
+header,.row,nav,.flex,#account{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{margin-top:10px;margin-bottom:8px;background:var(--gradient);color:#fff;border-radius:12px;padding:8px 12px;justify-content:space-between}
+.brand,.overview-stats{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.brand strong{font-size:16px;letter-spacing:-.3px}
+.brand i{display:inline-grid;place-items:center;width:24px;height:24px;background:#ffffff24;border-radius:7px;margin-right:6px;font-style:normal}
+.version,.overview-title{color:#dbeafe;font-size:11.5px}
+.version{background:#ffffff24;padding:1px 6px;border-radius:5px}
+.overview-stats{gap:6px 12px}
+.overview-stats small,.account-name{color:#e0ecff}
+.overview-stats b{margin-left:4px;color:white}
+#account{gap:5px}
+#account button{background:#ffffff12;border-color:#ffffff55;color:#fff;padding:3px 7px}
+#account button:hover{background:#ffffff28}
+#account a{color:#fff}
+.push{margin-left:auto}
+p,small,label{color:var(--muted)}
+small{font-size:12px}
+h1,h2,h3,p,ul{margin:0 0 8px}
+h1{font-size:21px}h2{font-size:16px}h3{font-size:14px}
+p:last-child{margin-bottom:0}
+section,article{background:#fff;border:1px solid var(--border);border-radius:12px;padding:12px;margin:0 0 10px;min-width:0;box-shadow:0 3px 10px #213b7408}
+article{background:var(--gradient);color:#fff;border:0}
+article small{color:#e1ebff}
+button,input,select,textarea{font:inherit;border:1px solid #d6e0ef;border-radius:7px;background:#fff;color:inherit;min-width:0;max-width:100%;padding:5px 8px}
+button{cursor:pointer;font-weight:600;color:#254984;padding-inline:9px}
+button:hover{background:#edf3ff}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.primary,nav .on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.primary:hover,nav .on:hover{background:#184acb;color:#fff}
+.danger-button{color:#a92620;border-color:#ecc4c2;background:#fffafa}
+.danger-button:hover{background:#feeceb}
+input:not([type=checkbox]),label select,textarea{display:block;width:100%;margin:3px 0 8px}
+input[type=checkbox]{accent-color:var(--blue);width:14px;height:14px;vertical-align:middle;margin:0 3px 0 0}
+label{display:block;font-size:12px}
+textarea{resize:vertical}
+.row{border-top:1px solid #ecf0f6;padding:7px 0}
+.row:last-child{padding-bottom:0}
+.grid,.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fields{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+fieldset{padding:0;border:0;min-width:0;margin:0}
+nav{gap:3px;margin-bottom:8px}
+nav button{background:transparent;border-color:transparent;padding:4px 8px}
+nav .refresh{background:#fff;border-color:#d6e0ef}
+.tag,.tab-count{display:inline-block;padding:1px 7px;border-radius:999px;background:#eaf1ff;color:#224da5;font-size:11.5px;font-weight:600;white-space:nowrap}
+.warn{color:#85450e;background:#fff0d9}
+.tag.live{color:#09654d;background:#def7ed}
+.tag.off{color:#475569;background:#edf1f7}
+.tab-count{background:#ffdfad;color:#78350f;padding-inline:5px;margin-left:3px}
+form.login{max-width:420px;margin:5vh auto 12px}
+.login section{padding:16px}
+.login button{width:100%;margin-top:6px}
+.login small{display:block;margin-bottom:6px}
+.login .flex{margin-bottom:5px}
+.meter{height:5px;background:#ffffff42;border-radius:5px;margin:7px 0;overflow:hidden}
+.meter div{height:100%;background:#65ead0}
+footer{padding:3px 0 7px;color:#596f8b;font-size:11.5px}
+#msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#172a46;color:white;border-radius:9px;padding:9px 14px;z-index:2;max-width:95%}
+#msg:empty{display:none}
+a{color:var(--blue)}
+b,code{overflow-wrap:anywhere}
 .notice{background:#f1f6ff;border-color:#cbdcfa}
 .notice h2{margin:0}
-.noticeBody{margin-top:12px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}
-.history{margin:16px 0}
-.history summary,.deviceRow summary{cursor:pointer;color:#2852aa}
-.visits{max-height:380px;overflow:auto}
-.visit{border-top:1px solid #e2e8f2;margin-top:10px;padding-top:10px;overflow-wrap:anywhere}
-.visit details,.deviceRow details{font-size:13px;margin-top:5px}
-#noticeText{display:block;box-sizing:border-box;width:100%;padding:12px;font:inherit;resize:vertical;border:1px solid #cbd5e1;border-radius:10px;margin:8px 0 16px}
-.userRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;row-gap:4px}
-.userRow>button{margin-top:4px}
-.remark{grid-column:1/-1;min-width:0;font-size:14px}
+.noticeBody{margin-top:7px;white-space:pre-wrap;overflow-wrap:anywhere}
+.history{margin:6px 0 0}
+summary{cursor:pointer;color:#2852aa}
+.visits,#logRows{max-height:55vh;overflow:auto;margin-top:6px}
+.visit{border-top:1px solid var(--border);margin-top:5px;padding-top:5px;overflow-wrap:anywhere}
+.visit:first-child{margin-top:0}
 .foldCard{align-self:start}
-.foldCard summary{cursor:pointer;list-style:none}
+.foldCard summary{list-style:none}
 .foldCard summary::-webkit-details-marker{display:none}
-.foldCard h2{display:flex;align-items:center;justify-content:space-between;margin:0}
-.foldCard h2::after{content:"展开 ▾";white-space:nowrap;margin-left:8px;font-size:14px;font-weight:500;color:#2852aa}
+.foldCard h2{display:flex;align-items:center;justify-content:space-between;margin:0;color:var(--ink)}
+.foldCard h2::after{content:"展开 ▾";white-space:nowrap;margin-left:8px;font-size:12px;font-weight:500;color:#2852aa}
 .foldCard details[open] h2::after{content:"收起 ▴"}
-.foldCard details[open] summary{margin-bottom:13px}
-.remark summary{cursor:pointer;color:#2852aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.remark summary small{margin-left:8px}
-.remark[open] summary small{display:none}
-.remark form{margin-top:8px}
-.remark textarea{resize:vertical;min-height:80px}
-.remark .flex{gap:8px}
-.remark button{font-size:14px;padding:6px 12px}
-#nameHint{display:block;margin-top:10px;padding:10px 12px;border-radius:9px;background:#edf3ff;color:#1c459b;font-size:14px}
-.settingsActions{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;margin-top:16px}
-.settingsActions button{padding-inline:6px}
-#registration label{margin-bottom:8px}
-#registration input{margin:0 6px 2px 0}
+.foldCard details[open] summary{margin-bottom:8px}
+#nameHint{display:block;margin:6px 0;padding:6px 8px;border-radius:7px;background:#edf3ff;color:#1c459b}
+.settingsActions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+#registration label{margin-bottom:5px}
 #registration small,#invites small{display:block}
-#invites form{margin-top:20px;padding-top:16px;border-top:1px solid #e2e8f2}
-#invites input{margin-bottom:8px}
-#invites .settingsActions{margin-top:12px}
-#updates .settingsActions{max-width:360px}
-#updateStatus{margin-top:14px;overflow-wrap:anywhere}
-@media(max-width:480px){#account{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-left:0}#account button{font-size:14px}nav button{font-size:14px;padding-inline:7px}.settingsActions{gap:6px}.settingsActions button{font-size:14px}}
-</style><header><strong><i>S</i>SuperLink</strong><span class="warn">__VERSION__</span><div id="account" class="push"></div></header><main><div id="app"></div><footer>SuperLink · 用量含上传与下载 · 请勿转发订阅链接或节点。</footer></main><div id="msg" role="status"></div>
+#invites form{margin-top:10px;padding-top:8px;border-top:1px solid var(--border)}
+#updateStatus{margin-top:8px;overflow-wrap:anywhere}
+#poolRoot textarea{font-family:Consolas,monospace}
+#poolRoot .grid{align-items:start}
+#poolRoot .flex{margin:4px 0}
+#poolRoot span,#logRows .visit span,#updates .row span,#invites h2 span,#registrationSmtp h2 span,#panelInfo .row span{display:inline-block;padding:1px 7px;border-radius:7px;background:#eaf1ff;color:#224da5;font-size:12px}
+#poolRoot .warn,#logRows .visit .warn,#updates .row .warn,#invites h2 .warn,#registrationSmtp h2 .warn{color:#85450e;background:#fff0d9}
+#poolRoot code{background:#eff5ff;color:#224597;padding:3px 6px;border-radius:6px}
+#poolRoot table{width:100%;border-collapse:collapse;white-space:nowrap}
+#poolRoot td,#poolRoot th{text-align:left;padding:5px 7px;border-bottom:1px solid var(--border)}
+#poolRoot input[type=checkbox]{width:auto;margin:0}
+#jobBox:empty{display:none}
+.user-plan h1{margin:0}
+.user-plan .flex{row-gap:4px}
+.user-plan .meter{margin:6px 0}
+.subline>div{min-width:116px}.subline small{display:block}
+.subline input:not([type=checkbox]){flex:1;min-width:110px;margin:0}
+
+.admin-workspace{display:grid;grid-template-columns:210px minmax(0,1fr);gap:12px;align-items:stretch;min-height:0}
+.user-sidebar,.workbench{display:flex;flex-direction:column;min-height:0;margin:0}
+.user-sidebar{padding:8px}
+.user-sidebar input{background:#f8fafd;margin:0 0 6px}
+.user-filters{display:flex;gap:4px;margin-bottom:6px}
+.user-filters button{border-radius:999px;padding:2px 7px;font-size:11.5px}
+.user-filters [aria-pressed=true],.segments [aria-pressed=true]{background:#eaf1ff;color:#1e49be;border-color:#bad0fa}
+.user-list{display:flex;flex-direction:column;gap:4px;max-height:100%;min-height:0;overflow:auto;padding:2px;scrollbar-width:thin}
+.user-list p{padding:6px}
+.user-row{width:100%;text-align:left;padding:5px 7px;flex:none;border-color:#eaf0f9}
+.user-row[aria-current=true]{background:#edf4ff;border-color:var(--blue)}
+.user-row-line{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.user-row-line+.user-row-line{margin-top:3px}
+.user-label{display:flex;align-items:center;gap:5px;min-width:0}
+.ellipsis{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{width:7px;height:7px;border-radius:50%;background:#8297b4;flex:none}
+.dot.live{background:#0b9b6e}.dot.pending{background:#e59119}.dot.off{background:#a0aaba}
+.device-count,.traffic-short{white-space:nowrap;color:var(--muted);font-size:11px}
+.device-count.live{color:#087251}
+.remark-pill,.remark-box{min-width:0;background:#eef4ff;color:#214b9e;border:1px solid #d7e5ff;border-radius:6px;padding:0 5px;font-weight:600}
+.remark-pill,.remark-empty{font-size:11px}
+.remark-empty{color:#657891}
+.workbench{padding:10px;gap:8px}
+.desk-head,.desk-id,.remark-box,.compact-form{display:flex;align-items:center;gap:6px;min-width:0}
+.desk-head{justify-content:space-between;padding-bottom:7px;border-bottom:1px solid #edf1f7;flex-wrap:wrap}
+.desk-id{flex-wrap:wrap;flex:1}
+.desk-id h1{margin:0;font-size:17px}
+.remark-box{font-size:12px;max-width:min(100%,240px)}
+.remark-box button{color:var(--blue);background:transparent;border:0;padding:0 2px;text-decoration:underline;flex:none}
+.remark-box form{padding:2px 0;flex-wrap:wrap}
+.remark-box:has(form){max-width:100%}
+.remark-box form textarea{width:min(170px,100%);margin:0;resize:vertical}
+.desk-email{overflow-wrap:anywhere}
+.pending-bar{background:#fff9ed;color:#78350f;border:1px solid #efd3a2;border-radius:8px;padding:6px 8px;margin:0;overflow-wrap:anywhere}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.kpi{display:block;text-align:left;background:#f8fafd;border-color:#e7eef7;padding:5px 7px;color:var(--ink)}
+.kpi small{display:block;font-weight:400}
+.kpi .meter{height:3px;margin:3px 0 0;background:#e2e8f2}
+.kpi .meter div{background:var(--blue)}
+.detail-panes{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:8px;min-height:0;flex:1}
+.plan-panel,.right-panel{padding:8px;background:#f8fafd;border-radius:12px;border:1px solid #e7eef7;min-width:0;min-height:0}
+.plan-panel{overflow:auto;scrollbar-width:thin}
+.pane-title,.pane-footer{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.pane-title h2,.pane-title h3{margin:0}
+.pane-title{border-bottom:1px solid var(--border);padding-bottom:5px;margin-bottom:6px}
+.pane-footer{padding-top:7px;border-top:1px solid var(--border)}
+.plan-dirty{color:#85450e;font-weight:600}
+.plan-period{display:block;margin:-3px 0 6px}
+.choices,.security-box{border:1px solid var(--border);margin:0 0 6px;padding:6px 7px;border-radius:8px;background:#fff}
+.choices legend{padding:0 3px;font-size:12px;font-weight:700}
+.route-group,.checkboxes{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap}
+.route-group+.route-group{margin-top:5px;padding-top:5px;border-top:1px dashed var(--border)}
+.route-group small{font-size:11.5px}
+.route-group .route-warning{color:#85450e}
+.right-panel{display:flex;flex-direction:column}
+.segments{display:inline-flex;background:#eef3fa;padding:2px;gap:2px;border-radius:8px}
+.segments button{background:transparent;border-color:transparent;padding:3px 7px}
+.segments [aria-pressed=true]{background:#fff}
+#accountPane{overflow:auto;scrollbar-width:thin;min-height:0}
+.device-tools{margin:0 0 6px}
+.device-row{padding:6px 8px;border:1px solid var(--border);background:#fff;border-radius:8px;margin-bottom:6px;overflow-wrap:anywhere}
+.device-meta{display:block;margin-top:2px}
+.device-ips{background:#f3f7ff;padding:4px 6px;border-radius:5px;margin:5px 0}
+.device-ips small{display:block;color:#3d5478}
+.device-row .flex{gap:5px}
+.device-history{padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:#fff}
+.device-history p{margin-top:6px}
+.security-box h3{margin-bottom:4px}
+.email-form{flex-wrap:wrap}
+.email-form input[type=email]{margin:0;flex:1 1 125px}
+.protection-summary{margin-bottom:4px}
+.danger-zone{background:#fff8f8;border-color:#ecc4c2}
+.danger-zone h3{color:#a92620}
+.danger-row{border-top:1px solid #f2dcdc;padding:5px 0;display:flex;align-items:center;gap:6px;justify-content:space-between;flex-wrap:wrap}
+.danger-row:last-child{padding-bottom:0}
+.device-danger{margin-top:7px;justify-content:flex-end}
+.danger-row small{display:block;flex:1 1 140px}
+.policy-records{max-height:65vh;overflow:auto}
+.mobile-back{display:none}
+dialog{width:min(450px,94%);padding:14px;border:1px solid var(--border);border-radius:12px;color:var(--ink);box-shadow:0 12px 38px #122e6333;background:#fff}
+dialog::backdrop{background:#12264d80}
+
+@media(min-width:641px){
+ .admin-view{height:100dvh;display:flex;flex-direction:column}
+ .admin-view main,.admin-view #app{min-height:0;flex:1;display:flex;flex-direction:column}
+ .admin-workspace{flex:1}
+ .admin-tab-content{min-height:0;overflow:auto;scrollbar-width:thin}
+ .user-sidebar,.workbench{overflow:auto}
+}
+@media(max-width:640px){
+ .admin-workspace,.detail-panes,.grid{grid-template-columns:minmax(0,1fr)}
+ .admin-workspace[data-mobile-detail=true] .user-sidebar,.admin-workspace[data-mobile-detail=false] .workbench{display:none}
+ .user-list{max-height:calc(100dvh - 215px);min-height:100px}
+ .mobile-back{display:block;align-self:flex-start}
+ .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .subline>div{width:100%}
+ .subline .primary{flex:1}
+}
+</style>
+<header>
+ <div class="brand"><strong><i aria-hidden="true">S</i>SuperLink</strong><span class="version">__VERSION__</span><small id="overviewTitle" class="overview-title"></small></div>
+ <div id="overviewStats" class="overview-stats" hidden></div><div id="account"></div>
+</header>
+<main><div id="app"></div><footer>SuperLink · 用量含上传与下载 · 请勿转发订阅链接或节点。</footer></main>
+<dialog id="renewDialog" aria-labelledby="renewTitle"></dialog>
+<div id="msg" role="status"></div>
 <script src="/cdn.js"></script>
 <script>
-const $=id=>document.getElementById(id),adminPage=location.pathname=='/admin'
-let smtp={},sources={},cdnCount,db={Users:{}},me='',mailReady,sender,tab=0,selected='demo',reg=false,timer,panelSyncRun=0,apiRun=0
+const $=id=>document.getElementById(id),adminPage=location.pathname==='/admin'
+let smtp={},sources={},cdnCount,db={Users:{}},me='',mailReady,sender,tab=0,selected,reg=false,timer,panelSyncRun=0,apiRun=0,writeRun=0
+let userQuery='',userFilter='all',rightView='devices',mobileDetail=false,listScroll=0,listPageY=0
+let planDirty=false,planDraft=null
+
 function note(s){$('msg').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('msg').textContent='',3600)}
+function discardPlan(){planDirty=false;planDraft=null}
+function resetWorkspace(){
+ selected=undefined;reg=false;tab=0;userQuery='';userFilter='all';rightView='devices';mobileDetail=false;listScroll=listPageY=0
+ discardPlan()
+ if($('renewDialog').open)$('renewDialog').close()
+}
 function signedOut(){
  ++apiRun
- me='';sources={};smtp={};sender='';selected='demo';reg=false;tab=0
+ resetWorkspace()
+ me='';sources={};smtp={};sender=''
  db={NoInvite:db.NoInvite,VerifyEmail:db.VerifyEmail,Users:{}}
  draw();note('登录已失效，请重新登录')
 }
@@ -78,41 +243,122 @@ async function responseError(r,current=()=>true){
  }
  note(message)
 }
-async function api(Action,data={}){
- const run=++apiRun,current=()=>run===apiRun
- try{const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({Action,Actor:Action==='state'?undefined:me,...data})})
- if(!current())return
- if(!r.ok){
-  if(Action==='logout'&&r.status===400)return signedOut()
-  return responseError(r,current)
- }
- const state=await r.json()
- if(!current())return
- if(Action==='setRemark'&&me==='admin'&&state.me===me&&db.Users[data.Name]){
-  const u=db.Users[data.Name]
-  u.AdminRemark=state.db.Users[data.Name].AdminRemark
-  const box=$('remark-'+data.Name)
-  if(box)box.outerHTML=remarkEditor(u)
-  note(u.AdminRemark?'备注已保存':'备注已清空')
-  return true
- }
- const expired=Action==='state'&&me&&!state.me
- if(state.me!==me){selected='demo';reg=false;tab=0}
+function request(Action,data={}){
+ return fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({Action,Actor:Action==='state'?undefined:me,...data})})
+}
+function receiveState(state,refresh=false){
+ const expired=refresh&&me&&!state.me
+ if(state.me!==me)resetWorkspace()
  ;({smtp={},panels:sources={},cdnCount,db,me,mailReady,sender}=state)
  if(expired)return signedOut()
- draw();if(!['state','login','logout'].includes(Action))note(Action==='secureReset'?'链接已重置，等待面板撤销旧凭据':Action==='setNotice'?(db.Notice?.Text?'公告已发布':'公告已撤下'):Action==='clearDevices'?'已清空登记，等待面板同步':Action==='pauseDevice'?'已停用，等待面板同步下线':Action==='resumeDevice'?'已恢复，等待面板同步':Action==='drop'?'已移除，等待面板撤销凭据':Action==='rename'?'用户名已改为 '+me+'，下次请用新用户名登录':Action==='resetSub'?'链接已重置，请复制新链接并在各客户端替换旧地址':Action==='closeAccount'?'账号已注销，所有登录已退出':Action==='deleteUser'?'账号已删除':Action==='register'?(db.Users?.[me]?.AwaitingApproval?'注册成功，请等待管理员审核':'注册成功，已自动开通默认套餐'):'设置已保存')
+ draw()
  return true
- }catch(e){if(current())note('操作失败，请刷新重试');console.error(e)}}
+}
+function sameExcept(before,after,excluded){
+ return Object.keys({...before,...after}).every(key=>key===excluded||JSON.stringify(before[key])===JSON.stringify(after[key]))
+}
+function canPatchUser(state,name,field){
+ const current={me,smtp,panels:sources,cdnCount,db,mailReady,sender}
+ if(!sameExcept(current,{smtp:{},panels:{},...state},'db')||!sameExcept(db,state.db,'Users'))return false
+ return Object.keys({...db.Users,...state.db.Users}).every(key=>{
+  const before=db.Users[key],after=state.db.Users[key]
+  return before&&after&&sameExcept(before,after,key===name?field:undefined)
+ })
+}
+async function api(Action,data={},savedDraft){
+ if(writeRun){note('正在保存，请稍候');return}
+ const run=++apiRun,current=()=>run===apiRun
+ if(Action!=='state')writeRun=run
+ try{
+  if(typeof data==='function'){
+   // Read the latest saved values while ordinary refreshes and writes are held.
+   const latest=await request('state')
+   if(!current()||writeRun!==run)return
+   if(!latest.ok){
+    writeRun=0
+    return responseError(latest,current)
+   }
+   const state=await latest.json()
+   if(!current()||writeRun!==run)return
+   if(state.me!==me){
+    receiveState(state,true)
+    if(state.me)note('登录账号已切换，请重新确认操作')
+    return
+   }
+   data=data(state.db)
+   if(!data){receiveState(state);return}
+   if(!current()||writeRun!==run)return
+  }
+  const r=await request(Action,data)
+  if(!current())return
+  if(!r.ok){
+   if(Action==='logout'&&r.status===400)return signedOut()
+   if(writeRun===run)writeRun=0
+   return responseError(r,current)
+  }
+  const state=await r.json()
+  if(!current())return
+  const field=Action==='setRemark'?'AdminRemark':Action==='setEmail'?'Email':''
+  if(me==='admin'&&state.me===me&&field&&state.db.Users[data.Name]){
+   const fresh=state.db.Users[data.Name]
+   if(!canPatchUser(state,data.Name,field)){
+    receiveState(state)
+   }else{
+    const u=db.Users[data.Name]
+    u[field]=fresh[field]
+    if(field==='AdminRemark'){
+     const edit=$('remarkEditor')
+     if(edit?.dataset.name===data.Name)edit.outerHTML=remarkEditor(u)
+    }else{
+     const email=$('deskEmail'),pending=$('pendingBar'),form=$('boundEmail')
+     if(email?.dataset.name===data.Name){
+      email.textContent=u.Email||'未绑定邮箱'
+      if(pending)pending.outerHTML=pendingBar(u)
+     }
+     if(form?.dataset.name===data.Name)form.outerHTML=emailEditor(u)
+    }
+    renderUserList()
+   }
+   note(field==='AdminRemark'?(fresh.AdminRemark?'备注已保存':'备注已清空'):(fresh.Email?'绑定邮箱已更新':'绑定邮箱已清空'))
+   return true
+  }
+  if(savedDraft&&planDraft===savedDraft)discardPlan()
+  if(!receiveState(state,Action==='state'))return
+  if(!['state','login','logout'].includes(Action)){
+   const messages={
+    secureReset:'链接已重置，等待面板撤销旧凭据',setNotice:db.Notice?.Text?'公告已发布':'公告已撤下',
+    clearDevices:'已清空登记，等待面板同步',pauseDevice:'设备已暂停，等待面板同步下线',resumeDevice:'设备已恢复，等待面板同步',
+    drop:'已移除，等待面板撤销凭据',rename:'用户名已改为 '+me+'，下次请用新用户名登录',
+    resetSub:'链接已重置，请复制新链接并在各客户端替换旧地址',closeAccount:'账号已注销，所有登录已退出',
+    deleteUser:'账号已删除',register:db.Users?.[me]?.AwaitingApproval?'注册成功，请等待管理员审核':'注册成功，已自动开通默认套餐',
+    approve:'已审核通过并开通',renew:'已续期并清零已入账流量'
+   }
+   note(messages[Action]||'设置已保存')
+  }
+  return true
+ }catch(e){
+  if(current())note('操作失败，请刷新重试')
+  console.error(e)
+ }finally{if(writeRun===run)writeRun=0}
+}
 const copy=async t=>{try{await navigator.clipboard.writeText(t);note('已复制')}catch{prompt('请复制',t)}}
 const moreRoutes=p=>p.Extra?p.Extra.split(','):[]
 const routes=p=>[p.TW?'192 → 台湾':'',p.US?'192 → 加州':'',...moreRoutes(p).map(s=>s.replace(/-([^-]+)$/,' → $1'))].filter(Boolean)
 const routeProtocols=(p,r)=>{const v=Object.values(sources).find(s=>r.startsWith(s.Name+' → '));return v?protocols({R:p.R&&v.R,H:p.H&&v.H,X:p.X&&v.X,CDN:p.CDN&&p.X&&v.X&&v.CDN}):[]}
 const protocols=p=>[p.R?'Reality':'',p.H?'HY2':'',p.X?'XHTTP 原始域名':'',...(p.CDN?Array.from({length:cdnCount},(_,i)=>'CDN '+(i+1)):[])].filter(Boolean)
 const status=u=>u.AwaitingApproval?'待审核':u.Off?'已停用':u.Until*1000<=Date.now()?'已到期':u.Used>=u.Plan.GB?'已超额':'正常'
-const badge=u=>`<span class="${status(u)=='正常'?'':'warn'}">${status(u)}</span>`
-const count = u => Object.keys(u.Devices || {}).length
-const emailStatus=u=>u.Email?'已绑定邮箱':'未绑定邮箱'
-const date=u=>u.AwaitingApproval?'审核通过后开始计时':new Date(u.Until*1000).toLocaleDateString('zh-CN')
+const count=u=>Object.keys(u.Devices||{}).length
+const onlineCount=u=>Object.values(u.Presence||{}).filter(p=>p.Status==='在线').length
+const statusClass=u=>u.AwaitingApproval?'pending':u.Off?'off':onlineCount(u)?'live':'normal'
+const badge=u=>`<span class="tag ${statusClass(u)} ${['待审核','已到期','已超额'].includes(status(u))?'warn':''}">${status(u)==='正常'&&onlineCount(u)?'在线':status(u)}</span>`
+const date=seconds=>new Date(seconds*1000).toLocaleDateString('zh-CN')
+const percentage=u=>Math.min(100,Math.max(0,u.Plan.GB?u.Used/u.Plan.GB*100:0))
+function traffic(value,{bytes=false,short=false}={}){
+ const gb=Math.max(0,Number(value)||0)/(bytes?1e9:1)
+ const inGB=gb>=1
+ const amount=(inGB?gb:gb*1000).toFixed(2).replace(/\.?0+$/, '')
+ return amount+(short?(inGB?'G':'M'):(inGB?' GB':' MB'))
+}
 async function mailRequest(button, data){
  const old=button.textContent
  button.disabled=true
@@ -207,6 +453,7 @@ function saveRegistration(){
  api('inviteMode',{NoInvite,VerifyEmail,NoApproval})
 }
 function deleteUser(name){
+ if(writeRun||!db.Users[name])return
  const Token=prompt('删除后此账号无法登录，订阅链接将失效，节点将在下次同步时停用。请输入用户名 '+name+' 确认删除。')
  if(Token===null)return
  if(Token!==name)return note('用户名不匹配，未删除')
@@ -225,7 +472,7 @@ function smtpFields(provider){
 }
 function smtpForm(){
  const provider=smtp.Provider||'qq'
- return `<section><h2>SMTP 发信　<span class="${mailReady?'':'warn'}">${mailReady?'已配置':'待配置'}</span></h2>
+ return `<section id="registrationSmtp"><h2>SMTP 发信　<span class="${mailReady?'':'warn'}">${mailReady?'已配置':'待配置'}</span></h2>
  <form id="smtpForm" onsubmit="event.preventDefault();const data=Object.fromEntries(new FormData(this));mailRequest(this.querySelector('button'),{Action:'mailbox',...data,Port:Number(data.Port||0)})">
  <label>发信服务<select name="Provider" onchange="$('smtpFields').innerHTML=smtpFields(this.value)">${[['qq','QQ 邮箱'],['gmail','Gmail'],['custom','自定义 SMTP']].map(([k,v])=>`<option value="${k}" ${k===provider?'selected':''}>${v}</option>`).join('')}</select></label>
  <div id="smtpFields">${smtpFields(provider)}</div>
@@ -301,18 +548,135 @@ function registrationSettings(){
  ${inviteSettings()}</div><div>${editor(db.Default)}${smtpForm()}</div></div>`
 }
 
+function adminUsers(){
+ return Object.values(db.Users).filter(u=>u.Name!=='demo').sort((a,b)=>Number(!!b.AwaitingApproval)-Number(!!a.AwaitingApproval))
+}
+const filters=[['all','全部'],['pending','待审'],['live','在线'],['off','停用']]
+function adminOverview(users){
+ $('overviewTitle').textContent='订阅总览'
+ $('overviewStats').hidden=false
+ $('overviewStats').innerHTML=[
+  ['注册用户',users.length],['已登记设备',users.reduce((s,u)=>s+count(u),0)],
+  ['已用流量',traffic(users.reduce((s,u)=>s+u.Used,0))],
+  ['落地线路',Object.values(sources).reduce((n,v)=>n+(v.Routes?.length||0),0)]
+ ].map(([label,value])=>`<small>${label}<b>${value}</b></small>`).join('')
+}
 function draw(){
  ++panelSyncRun
- document.querySelector('footer').innerText=me?'双向流量合计，刷新查看。请勿转发订阅链接或节点。':'SuperLink · '+registrationLabel()
- $('account').innerHTML=me?`${esc(me==='admin'?db.AdminName:me)}　${me==='admin'?'<button onclick="openAdminRename()">修改用户名</button> <button onclick="openPassword(false)">修改密码</button> ':me!=='demo'?'<button onclick="toggleRename()" aria-controls="renameBox" aria-expanded="false" id="renameButton">修改用户名</button> <button onclick="openPassword(false)">修改密码</button> ':''}<button onclick="api('logout')">退出</button>`:`<a href="${adminPage?'/':'/admin'}">${adminPage?'用户登录':'管理入口'}</a>`
+ const list=$('userList')
+ if(list?.getClientRects().length)listScroll=list.scrollTop
+ document.body.classList.toggle('admin-view',me==='admin')
+ $('overviewStats').hidden=true
+ $('overviewTitle').textContent=me&&me!=='admin'?'用户中心':''
+ document.querySelector('footer').textContent=me?'双向流量合计，刷新查看。请勿转发订阅链接或节点。':'SuperLink · '+registrationLabel()
+ $('account').innerHTML=me?`<small class="account-name">${esc(me==='admin'?db.AdminName:me)}</small>${me==='admin'?'<button onclick="openAdminRename()">修改用户名</button><button onclick="openPassword(false)">修改密码</button>':me!=='demo'?'<button onclick="toggleRename()" aria-controls="renameBox" aria-expanded="false" id="renameButton">修改用户名</button><button onclick="openPassword(false)">修改密码</button>':''}<button onclick="api('logout')">退出</button>`:`<a href="${adminPage?'/':'/admin'}">${adminPage?'用户登录':'管理入口'}</a>`
  if(!me){$('app').innerHTML=`<form class="login" onsubmit="event.preventDefault();api(reg?'register':'login',Object.fromEntries(new FormData(this)))"><section><h1>${reg?'创建账号':adminPage?'管理后台':'用户中心'}</h1><p>${reg?(db.NoApproval?'注册后将按默认套餐自动开通':'注册后需管理员审核，通过后开通套餐'):'登录以管理你的订阅和线路'}</p><label>账号<input name="Name" required autocomplete="username" ${adminPage?'placeholder="管理员用户名"':''} ${reg?'pattern="[A-Za-z]{2,24}" title="请使用真实名字的拼音，仅限 2–24 个英文字母" placeholder="例如 zhangsan" aria-describedby="nameHint" autocapitalize="none" spellcheck="false"':''}></label>${reg?'<small id="nameHint">请使用真实名字的拼音，仅限 2–24 个英文字母。</small>':''}<label>密码<input type="password" required name="Password" placeholder="请输入密码" autocomplete="${reg?'new':'current'}-password"></label>${reg?'<small>数字、大小写字母和特殊字符可自由组合，无需混用。建议至少 12 位，最长 72 字节。</small>'+emailFields():''}<button class="primary">${reg?'注册并登录':'登录'}</button>${adminPage?'':`<button type="button" onclick="reg=!reg;draw()">${reg?'已有账号，返回登录':'注册账号'}</button>`}${!adminPage&&!reg?'<button type="button" onclick="openPassword(true)">忘记密码？</button><small id="nameHint"><b>新用户注册</b>　请使用真实名字的拼音，仅限 2–24 个英文字母。例如，张三填写 zhangsan。</small>':''}</section></form>`;return}
- if(me=='demo'){$('app').innerHTML='<section>原演示账户不下发真实节点。请退出后注册新账号。</section>';return}
- if(me!='admin'){user(db.Users[me]);return}
- let users=Object.values(db.Users).filter(x=>x.Name!='demo').sort((a,b)=>Number(!!b.AwaitingApproval)-Number(!!a.AwaitingApproval)),u=users.find(x=>x.Name==selected)||users[0];selected=u?.Name
- $('app').innerHTML=`<article><h1>订阅管理</h1><div class="flex">${[['注册用户',users.length],['已登记设备',users.reduce((s,v)=>s+count(v),0)],['已用流量',users.reduce((s,v)=>s+v.Used,0).toFixed(1)+' GB'],['落地线路',Object.values(sources).reduce((n,v)=>n+(v.Routes?.length||0),0)]].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div></article><nav>${['用户与权限','注册默认值','线路与 CDN','VPS 管理','系统更新','公告管理','共享保护','订阅日志'].map((v,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};draw()">${v}</button>`).join('')}<button class="push" onclick="api('state')">刷新</button></nav>`+
- (tab==0?`<div class="grid"><div>${foldCard('adminUsers','用户列表（'+users.length+'）',users.map(v=>`<div class="row userRow"><div><b>${esc(v.Name)}</b>　${badge(v)}<br><small>${emailStatus(v)} · ${routes(v.Plan).map(esc).join(' / ')} · ${+v.Used.toFixed(6)} / ${v.Plan.GB} GB · ${count(v)}/${v.Plan.Max} 台</small>${userActivity(v)}</div><button class="push ${v==u?'primary':''}" data-name="${esc(v.Name)}" onclick="selected=this.dataset.name;draw()">管理</button>${remarkEditor(v)}</div>`).join('')||'<p>暂无注册用户</p>',true)}${u?devices(u):' '}</div>${u?editor(u.Plan,u):'<section>请在注册默认值中配置发件邮箱和注册方式。</section>'}</div>`:tab==1?registrationSettings():tab===7?subscriptionLogPage():tab===6?policyPage(users):tab===5?noticeEditor():tab===4?updateSettings():tab===3?panelList():`<div id="poolRoot"><section>正在加载优选 IP 方案…</section></div>`)
+ if(me==='demo'){$('app').innerHTML='<section>原演示账户不下发真实节点。请退出后注册新账号。</section>';return}
+ if(me!=='admin'){user(db.Users[me]);return}
+ const users=adminUsers(),pending=users.filter(u=>u.AwaitingApproval).length
+ if(!db.Users[selected]||selected==='demo'){
+  selected=users[0]?.Name
+  if(planDraft?.name!==selected)discardPlan()
+ }
+ adminOverview(users)
+ const page=tab===0?userWorkspace(db.Users[selected]):tab===1?registrationSettings():tab===7?subscriptionLogPage():
+  tab===6?policyPage(users):tab===5?noticeEditor():tab===4?updateSettings():tab===3?panelList():
+  '<div id="poolRoot"><section>正在加载优选 IP 方案…</section></div>'
+ $('app').innerHTML=`<nav aria-label="管理导航">${['用户与权限','注册默认值','线路与 CDN','VPS 管理','系统更新','公告管理','共享保护','订阅日志'].map((label,i)=>`<button class="${i===tab?'on':''}" aria-current="${i===tab?'page':'false'}" onclick="tab=${i};draw()">${label}${i===0&&pending?` <span class="tab-count" title="待审核用户">${pending}</span>`:''}</button>`).join('')}<button class="push refresh" onclick="api('state')">刷新</button></nav>${tab===0?page:`<div class="admin-tab-content">${page}</div>`}`
+ if(tab===0){
+  renderUserList(false)
+  restorePlan($('userPlan'))
+ }
  if(tab===2)openPools()
  if(tab===7)loadSubscriptionLog()
+}
+function renderUserList(keepScroll=true){
+ const list=$('userList')
+ if(!list)return
+ const scroll=keepScroll?list.scrollTop:listScroll
+ const query=userQuery.trim().toLowerCase()
+ const users=adminUsers().filter(u=>(userFilter==='all'||statusClass(u)===userFilter)&&
+  (!query||[u.Name,u.Email,u.AdminRemark].some(s=>s?.toLowerCase().includes(query))))
+ list.innerHTML=users.map(u=>{
+  const state=statusClass(u),online=onlineCount(u),remark=esc(u.AdminRemark)
+  return `<button type="button" class="user-row" aria-current="${u.Name===selected}" data-name="${esc(u.Name)}" onclick="selectUser(this.dataset.name)">
+   <span class="user-row-line"><span class="user-label"><i class="dot ${state}" title="${state==='live'?'在线':status(u)}"></i><b class="ellipsis" title="${esc(u.Name)}">${esc(u.Name)}</b></span><small class="device-count ${online?'live':''}">${count(u)}/${u.Plan.Max} 台</small></span>
+   <span class="user-row-line">${remark?`<span class="remark-pill ellipsis" title="${remark}">${remark}</span>`:'<small class="remark-empty">未设备注</small>'}<small class="traffic-short" title="${traffic(u.Used)}">${traffic(u.Used,{short:true})}</small></span></button>`
+ }).join('')||'<p>没有匹配的用户</p>'
+ list.scrollTop=scroll
+}
+function filterUsers(button){
+ userFilter=button.dataset.filter
+ for(const chip of button.parentElement.children)chip.setAttribute('aria-pressed',String(chip===button))
+ renderUserList()
+}
+function selectUser(name,view=rightView){
+ if(writeRun)return note('正在保存，请稍候')
+ if(!db.Users[name])return
+ if(name!==selected&&planDirty&&!confirm('当前账号有未保存的套餐修改。切换账号将放弃这些修改，确定继续？'))return
+ if(name!==selected)discardPlan()
+ if(!mobileDetail&&$('userList'))listPageY=window.scrollY
+ selected=name;rightView=view;tab=0;mobileDetail=true
+ draw()
+ if(matchMedia('(max-width: 640px)').matches){
+  window.scrollTo(0,0)
+  $('backToUsers').focus({preventScroll:true})
+ }else{
+  $('userList').querySelector('[aria-current=true]')?.focus({preventScroll:true})
+ }
+}
+function backToUsers(){
+ mobileDetail=false
+ $('adminWorkspace').dataset.mobileDetail='false'
+ $('userList').scrollTop=listScroll
+ const current=$('userList').querySelector('[aria-current=true]')||$('userSearch')
+ current.focus({preventScroll:true})
+ window.scrollTo(0,listPageY)
+}
+function userWorkspace(u){
+ return `<div id="adminWorkspace" class="admin-workspace" data-mobile-detail="${mobileDetail}">
+ <section class="user-sidebar" aria-label="用户列表">
+ <input type="search" id="userSearch" aria-label="按用户名、邮箱或备注搜索" placeholder="搜索用户名 / 邮箱 / 备注" value="${esc(userQuery)}" oninput="userQuery=this.value;renderUserList()">
+ <div class="user-filters" aria-label="筛选用户">${filters.map(([value,label])=>`<button type="button" data-filter="${value}" aria-pressed="${userFilter===value}" onclick="filterUsers(this)">${label}</button>`).join('')}</div>
+ <div id="userList" class="user-list" aria-live="polite"></div></section>
+ ${u?workbench(u):'<section class="workbench"><h1>暂无注册用户</h1><p>可在「注册默认值」配置注册方式与默认套餐。</p></section>'}</div>`
+}
+function pendingBar(u){
+ return u.AwaitingApproval?`<p id="pendingBar" class="pending-bar"><b>待审核</b> · 绑定邮箱 ${esc(u.Email||'未绑定')} · 拟开通 ${u.Plan.GB} GB / ${u.Plan.Days} 天 / ${u.Plan.Max} 台。请核对分摊信息，套餐在审核通过后开始计时。若修改了下方套餐，请先点「保存套餐设置」再开通。</p>`:''
+}
+function workbench(u){
+ const name=esc(u.Name),g=u.Protection,p=db.Policy
+ return `<section class="workbench" aria-labelledby="workbenchName">
+ <button type="button" id="backToUsers" class="mobile-back" onclick="backToUsers()">← 返回用户列表</button>
+ <div class="desk-head"><div class="desk-id"><h1 id="workbenchName">${name}</h1>${badge(u)}${remarkEditor(u)}
+ <small id="deskEmail" class="desk-email" data-name="${name}">${esc(u.Email||'未绑定邮箱')}</small></div>
+ ${u.AwaitingApproval?`<button type="button" class="primary" data-name="${name}" onclick="approveUser(this.dataset.name)">审核通过并开通</button>`:`<button type="button" data-name="${name}" onclick="openRenew(this.dataset.name)">续期并清零…</button>`}</div>
+ ${pendingBar(u)}
+ <div class="kpis">
+ <button class="kpi" type="button" data-name="${name}" onclick="focusPlan(this.dataset.name,'GB')"><small>已用流量</small><b>${traffic(u.Used)} / ${u.Plan.GB} GB</b><div class="meter" aria-hidden="true"><div style="width:${percentage(u)}%"></div></div></button>
+ <button class="kpi" type="button" data-name="${name}" onclick="switchPane(this.dataset.name,'devices',true)"><small>登记与在线</small><b>${count(u)} / ${u.Plan.Max} 台 · ${onlineCount(u)} 在线</b></button>
+ <button class="kpi" type="button" data-name="${name}" onclick="focusPlan(this.dataset.name,'Days')"><small>到期时间</small><b>${u.AwaitingApproval?'审核后计时':date(u.Until)+' · '+(u.Until*1000<=Date.now()?'已到期':'剩 '+Math.ceil((u.Until*1000-Date.now())/86400000)+' 天')}</b></button>
+ <button class="kpi" type="button" data-name="${name}" onclick="switchPane(this.dataset.name,'security',true)"><small>共享保护</small><b>${protectionStatus(u)} · ${g.Hits?.length||0} / ${p.Limit}</b></button>
+ </div>
+ <div class="detail-panes">${editor(u.Plan,u)}
+ <div class="right-panel"><div class="pane-title"><div id="detailSegments" class="segments" aria-label="账号详情视图">
+ ${[['devices','设备 ('+count(u)+')'],['security','账号与安全']].map(([key,label])=>`<button type="button" data-name="${name}" data-view="${key}" aria-pressed="${rightView===key}" aria-controls="accountPane" onclick="switchPane(this.dataset.name,this.dataset.view)">${label}</button>`).join('')}</div></div>
+ <div id="accountPane" tabindex="-1" data-name="${name}">${rightView==='devices'?devices(u):securityPanel(u)}</div></div></div></section>`
+}
+function focusPlan(name,field){
+ const form=$('userPlan')
+ if(form?.dataset.name===name)form.elements[field].focus()
+}
+function switchPane(name,view,focus=false){
+ const pane=$('accountPane'),u=db.Users[name]
+ if(!u||pane?.dataset.name!==name)return
+ if(rightView!==view){
+  rightView=view
+  for(const button of $('detailSegments').children)button.setAttribute('aria-pressed',String(button.dataset.view===view))
+  pane.innerHTML=view==='devices'?devices(u):securityPanel(u)
+  pane.scrollTop=0
+ }
+ if(focus)pane.focus()
 }
 function subscriptionLogPage(){
  return `<section><div class="flex"><h2>订阅日志</h2><button id="logFilter" class="push">显示全部</button></div>
@@ -399,101 +763,222 @@ async function savePanel(form,update=false){
   if(await api('state')&&me==='admin')note(update?'VPS 设置已保存，正在同步设备权限':'已添加 VPS，可在用户权限中分配线路')
  }catch{note('连接失败，请刷新后核对列表')}finally{b.disabled=false;b.textContent=label}
 }
+function planSnapshot(p){
+ return JSON.stringify({
+  Extra:p.Extra||'',GB:p.GB??0,Max:p.Max??0,Days:p.Days??0,
+  TW:!!p.TW,US:!!p.US,R:!!p.R,H:!!p.H,X:!!p.X,CDN:!!p.CDN
+ })
+}
 function editor(p,u){
- const check=(k,n)=>`<label><input type="checkbox" id="${k}" ${p[k]?'checked':''}> ${esc(n)}</label>`
+ const draft=u&&hasDraft(u.Name)?planDraft:null
+ const base=draft?.base??planSnapshot(p)
+ if(draft)p=JSON.parse(base)
+ const check=(k,n)=>`<label><input type="checkbox" id="${k}" name="${k}" ${p[k]?'checked':''}>${esc(n)}</label>`
  const extras=moreRoutes(p),shown=new Set()
  const route=(n,label)=>{
   shown.add(n)
   if(n==='192-台湾'&&!extras.includes(n))return check('TW',label)
   if(n==='192-加州'&&!extras.includes(n))return check('US',label)
-  return `<label><input type="checkbox" name="panelRoute" value="${esc(n)}" ${extras.includes(n)?'checked':''}> ${esc(label)}</label>`
+  return `<label><input type="checkbox" name="panelRoute" value="${esc(n)}" ${extras.includes(n)?'checked':''}>${esc(label)}</label>`
  }
  const panels=Object.values(sources).map(v=>{
   const a=v.Available||{}
-  const enabled=[a.R?'Reality':'',a.H?'HY2':'',a.X?'XHTTP':''].filter(Boolean)
-  return `<div class="row"><b>${esc(v.Name)}</b>${(v.Routes||[]).map(n=>route(n,n.slice(v.Name.length+1))).join('')}<small>${enabled.join(' / ')||'暂无可用协议'}</small></div>`
+  const available=[a.R?'Reality':'',a.H?'HY2':'',a.X?'XHTTP':''].filter(Boolean)
+  return `<div class="route-group"><b>${esc(v.Name)}</b>${(v.Routes||[]).map(n=>route(n,n.slice(v.Name.length+1))).join('')}<small class="${available.length?'':'route-warning'}">${available.join(' / ')||'当前不可用'}</small></div>`
  }).join('')
- const missing=[p.TW?'192-台湾':'',p.US?'192-加州':'',...extras].filter(n=>n&&!shown.has(n))
- return `<section><h2>${u?esc(u.Name)+' 的权限':'新用户默认权限'}</h2><div class="fields">${['GB','Max','Days'].map((k,i)=>`<label>${['流量 GB','设备数','周期 / 天'][i]}<input id="${k}" type="number" min="1" max="${[9999,20,3650][i]}" required value="${p[k]}"></label>`).join('')}</div>${panels}${missing.length?`<div class="row"><span class="warn">线路不可用，可取消勾选</span>${missing.map(n=>route(n,n)).join('')}</div>`:''}<div class="row">${check('R','Reality')}${check('H','HY2')}${check('X','XHTTP')}${check('CDN','CDN')}</div>${u?`<label>实测用量 GB<input readonly id="used" type="number" min="0" value="${u.Used}"></label><label><input id="off" type="checkbox" ${u.Off?'checked':''}> 停用账户　·　${date(u)} 到期</label><p><small>周期修改在下次续期生效</small></p>${emailEditor(u)}`:''}<div class="flex"><button class="primary" onclick="savePlan()">保存设置</button>${u?`<button ${u.AwaitingApproval?'hidden':''} onclick="if(confirm('未到期则保留剩余天数，已到期则从今天开始。立即按已保存的周期续期，清零截至最后一次同步已入账的流量。尚未同步的流量将计入新周期。确定继续？'))api('renew',{Name:selected})">续期并清零</button><button type="button" style="color:#b42318" data-name="${esc(u.Name)}" onclick="deleteUser(this.dataset.name)">删除账号</button>`:''}</div></section>`}
-function remarkEditor(u){
- const text=esc(u.AdminRemark||'')
- return `<details class="remark" id="remark-${esc(u.Name)}">
- <summary>${text?'编辑备注<small>'+text+'</small>':'添加备注'}</summary>
- <form data-name="${esc(u.Name)}" onsubmit="event.preventDefault();api('setRemark',{Name:this.dataset.name,AdminRemark:this.elements.AdminRemark.value})">
- <label>仅管理员可见 · 最多 300 个字符<textarea name="AdminRemark" rows="3" placeholder="输入备注信息" oninput="this.setCustomValidity([...this.value.trim()].length>300?'备注不能超过 300 个字符':'')">${text}</textarea></label>
- <div class="flex"><button type="submit" class="primary">保存备注</button>
- ${text?`<button type="button" onclick="if(confirm('确定清空该用户的备注？'))api('setRemark',{Name:this.form.dataset.name,AdminRemark:''})">清空备注</button>`:''}
- <button type="button" onclick="this.form.reset();this.form.elements.AdminRemark.setCustomValidity('');this.closest('details').open=false">取消</button></div>
- </form></details>`
+ const draftRoutes=[...(draft?.values.keys()||[])].filter(key=>key.startsWith('route:')).map(key=>key.slice(6))
+ const missing=[...new Set([
+  p.TW||draft?.values.has('TW')?'192-台湾':'',
+  p.US||draft?.values.has('US')?'192-加州':'',
+  ...extras,...draftRoutes
+ ].filter(n=>n&&!shown.has(n)))]
+ return `<form id="${u?'userPlan':'defaultPlan'}" class="${u?'plan-panel':'plan-default'}"
+ data-name="${esc(u?.Name||'')}" data-plan-base="${esc(base)}"
+ onsubmit="event.preventDefault();savePlan(this)" ${u?'oninput="trackPlan(this)" onchange="trackPlan(this)"':''}>
+ ${u?'':'<section>'}<div class="pane-title"><h2>${u?'套餐与线路权限':'新用户默认权限'}</h2></div>
+ <fieldset><div class="fields">${[['GB','流量 GB',9999],['Max','设备上限',20],['Days','续期周期 / 天',3650]].map(([k,label,max])=>`<label>${label}<input id="${k}" name="${k}" type="number" min="1" max="${max}" required value="${p[k]}"></label>`).join('')}</div>
+ ${u?'<small class="plan-period">周期修改下次续期生效</small>':''}
+ <fieldset class="choices"><legend>落地线路</legend>${panels||'<small>暂无接入 VPS</small>'}
+ ${missing.length?`<div class="route-group"><span class="tag warn">线路不可用，可取消勾选</span>${missing.map(n=>route(n,n)).join('')}</div>`:''}</fieldset>
+ <fieldset class="choices"><legend>协议</legend><div class="checkboxes">${check('R','Reality')}${check('H','HY2')}${check('X','XHTTP')}${check('CDN','CDN')}</div></fieldset>
+ <div class="pane-footer">${u?'<small data-plan-status aria-live="polite">套餐设置已保存</small>':''}<button type="submit" class="primary">${u?'保存套餐设置':'保存默认权限'}</button></div>
+ </fieldset>${u?'':'</section>'}</form>`
+}
+const planInputKey=input=>input.name==='panelRoute'?'route:'+input.value:input.name
+function planStatus(form){
+ const indicator=form.querySelector('[data-plan-status]')
+ const conflict=planSnapshot(db.Users[form.dataset.name].Plan)!==form.dataset.planBase
+ indicator.classList.toggle('plan-dirty',planDirty||conflict)
+ indicator.textContent=conflict?(planDirty?'● 已保存套餐有更新，草稿仍保留':'● 已保存套餐有更新，请加载最新套餐'):
+  planDirty?'● 有未保存修改':'套餐设置已保存'
+}
+function trackPlan(form){
+ const values=new Map()
+ for(const input of form.querySelectorAll('input')){
+  const checkbox=input.type==='checkbox'
+  const value=checkbox?input.checked:input.value
+  if(value!==(checkbox?input.defaultChecked:input.defaultValue))values.set(planInputKey(input),value)
+ }
+ planDirty=values.size>0
+ planDraft=planDirty?{name:form.dataset.name,base:form.dataset.planBase,values}:null
+ planStatus(form)
+}
+const hasDraft=name=>planDirty&&planDraft?.name===name
+function restorePlan(form){
+ if(!form||!hasDraft(form.dataset.name))return
+ for(const input of form.querySelectorAll('input')){
+  const key=planInputKey(input)
+  if(planDraft.values.has(key))input[input.type==='checkbox'?'checked':'value']=planDraft.values.get(key)
+ }
+ planStatus(form)
+}
+
+async function savePlan(form){
+ if(writeRun)return
+ const Name=form.dataset.name,planBase=form.dataset.planBase,draft=planDraft
+ const base=JSON.parse(planBase)
+ const checked=[...form.querySelectorAll('input[name=panelRoute]:checked')].map(e=>e.value)
+ const extra=moreRoutes(base).filter(n=>checked.includes(n))
+ const Plan={Extra:[...new Set([...extra,...checked])].join(',')}
+ for(const k of ['GB','Max','Days'])Plan[k]=Number(form.elements[k].value)
+ for(const k of ['TW','US','R','H','X','CDN'])Plan[k]=form.elements[k]?.checked??base[k]
+ const fields=form.querySelector('fieldset')
+ fields.disabled=true
+ try{
+  if(!Name){await api('default',{Plan});return}
+  await api('edit',latest=>{
+   if(selected!==Name||$('userPlan')!==form||planDraft!==draft){
+    note('已取消本次套餐保存，请重新核对')
+    return
+   }
+   const u=latest.Users[Name]
+   if(!u){note('找不到该账号，请重新选择');return}
+   if(planSnapshot(u.Plan)!==planBase){
+    if(confirm('该账号套餐已在其他窗口更新，已阻止覆盖。是否放弃本页草稿并加载最新套餐？'))discardPlan()
+    else note('套餐存在冲突，草稿已保留')
+    return
+   }
+   return {Name,Plan,Off:u.Off}
+  },draft)
+ }finally{fields.disabled=false}
+}
+function remarkEditor(u,editing=false){
+ const text=esc(u.AdminRemark),name=esc(u.Name)
+ return `<div id="remarkEditor" class="remark-box" data-name="${name}">${editing?`<form class="compact-form" data-name="${name}"
+ onsubmit="event.preventDefault();api('setRemark',{Name:this.dataset.name,AdminRemark:this.elements.AdminRemark.value})">
+ <textarea aria-label="管理员备注，最多 300 字符" name="AdminRemark" rows="1" placeholder="仅管理员可见" oninput="this.setCustomValidity([...this.value.trim()].length>300?'备注不能超过 300 个字符':'')">\n${text}</textarea>
+ <button type="submit">保存</button><button type="button" onclick="editRemark(this.form.dataset.name,false)">取消</button>
+ ${text?`<button type="button" onclick="if(confirm('确定清空该用户的备注？'))api('setRemark',{Name:this.form.dataset.name,AdminRemark:''})">清空</button>`:''}</form>`:
+ `<span class="ellipsis" title="${text}">${text||'未设备注'}</span><button type="button" data-name="${name}" onclick="editRemark(this.dataset.name,true)">${text?'修改':'添加'}</button>`}</div>`
+}
+function editRemark(name,editing){
+ const box=$('remarkEditor')
+ if(box?.dataset.name!==name||!db.Users[name])return
+ box.outerHTML=remarkEditor(db.Users[name],editing)
+ $('remarkEditor').querySelector(editing?'textarea':'button').focus()
 }
 function emailEditor(u){
- return `<form data-name="${esc(u.Name)}" onsubmit="event.preventDefault();api('setEmail',{Name:this.dataset.name,TargetEmail:this.elements.TargetEmail.value})">
- <label>绑定邮箱<input name="TargetEmail" type="email" required maxlength="254" autocomplete="off" value="${esc(u.Email||'')}"></label>
- <button type="submit">${u.Email?'更新邮箱':'补绑邮箱'}</button>
- <button type="button" ${u.Email?'':'disabled'} onclick="if(confirm('清空后，该用户将无法通过邮件找回密码。确定继续？'))api('setEmail',{Name:this.form.dataset.name,TargetEmail:''})">清空邮箱</button></form>`
-}
-function savePlan(){
- const p=(tab===0?db.Users[selected]?.Plan:db.Default)||db.Default
- const fields=[...document.querySelectorAll('input[name=panelRoute]')]
- const checked=new Set(fields.filter(e=>e.checked).map(e=>e.value))
- const extra=[...moreRoutes(p).filter(n=>checked.has(n)),...checked]
- const Plan={Extra:[...new Set(extra)].join(',')}
- for(const k of ['GB','Max','Days']){
-  if(!$(k).reportValidity())return
-  Plan[k]=Number($(k).value)
- }
- for(const k of ['TW','US','R','H','X','CDN'])Plan[k]=$(k)?.checked??p[k]
- api(tab?'default':'edit',{Plan,Name:selected,Off:$('off')?.checked??db.Users[selected]?.Off??false})
+ return `<div class="security-box" id="boundEmail" data-name="${esc(u.Name)}"><h3>绑定邮箱</h3>
+ <form class="compact-form email-form" data-name="${esc(u.Name)}" onsubmit="event.preventDefault();api('setEmail',{Name:this.dataset.name,TargetEmail:this.elements.TargetEmail.value})">
+ <input name="TargetEmail" type="email" required maxlength="254" autocomplete="off" aria-label="绑定邮箱" value="${esc(u.Email)}">
+ <button type="submit">更新</button>
+ <button type="button" ${u.Email?'':'disabled'} onclick="if(confirm('清空后，该用户将无法通过邮件找回密码。确定继续？'))api('setEmail',{Name:this.form.dataset.name,TargetEmail:''})">清空</button></form></div>`
 }
 function foldCard(id,title,body,initialOpen=false){
  return `<section class="foldCard"><details id="${id}" ${($(id)?.open??initialOpen)?'open':''}><summary><h2>${title}</h2></summary>${body}</details></section>`
 }
 const activityTime=sec=>sec?new Date(sec*1000).toLocaleString('zh-CN',{hour12:false}):'暂无记录'
 function onlineBadge(status){
- return `<span class="onlineBadge ${status==='在线'?'live':status==='疑似共享'?'risk':''}">${esc(status)}</span>`
+ return `<span class="tag ${status==='在线'?'live':'off'}">${esc(status)}</span>`
 }
-function approveUser(){
- const u=db.Users[selected]
- if(confirm('确认开通 '+u.Name+' 的已保存套餐（'+u.Plan.GB+' GB，'+u.Plan.Days+' 天）？'))api('approve',{Name:u.Name,Token:u.DeviceRevision})
+function approveUser(name){
+ const u=db.Users[name]
+ if(writeRun||!u?.AwaitingApproval)return
+ if(hasDraft(name))return note('请先保存套餐设置，再审核开通')
+ if(u.Off)return note('此账号的订阅处于停用状态，请先恢复订阅')
+ if(!confirm('确认开通 '+name+' 的已保存套餐（'+u.Plan.GB+' GB / '+u.Plan.Days+' 天 / '+u.Plan.Max+' 台）？'))return
+ api('approve',latest=>{
+  const current=latest.Users[name]
+  if(hasDraft(name)){note('请先保存套餐设置，再审核开通');return}
+  if(!current?.AwaitingApproval||current.Off||current.Email!==u.Email||JSON.stringify(current.Plan)!==JSON.stringify(u.Plan)){
+   note('账号、邮箱或套餐已更新，请重新核对后开通')
+   return
+  }
+  return {Name:name,Token:current.DeviceRevision}
+ })
 }
-function userActivity(u){
- if(u.AwaitingApproval)return '<small>请核对邮箱与套餐后开通</small>'
- const list=Object.values(u.Presence||{})
- const online=list.filter(p=>p.Status==='在线').length
- const ips=new Set(list.flatMap(p=>p.IPs||[]))
- const partial=list.some(p=>p.Partial)
- const status=u.Sharing?'疑似共享':online?'在线':!list.length?'无设备':partial?'未知':'离线'
- return `<div class="activityLine">${onlineBadge(status)}<small>最近订阅：${activityTime(Math.max(0,...Object.values(u.Fetch||{}).map(v=>v.At)))}</small><small>${online} 台在线 · 近 3 分钟 IP ${partial?(ips.size?'≥ '+ips.size:'未知'):ips.size}</small></div>`
+const renewedUntil=u=>Math.max(u.Until,Math.floor(Date.now()/1000))+u.Plan.Days*86400
+function openRenew(name){
+ const u=db.Users[name],dialog=$('renewDialog')
+ if(writeRun||!u||u.AwaitingApproval||dialog.open)return
+ if(hasDraft(name))return note('有未保存的套餐修改，请先保存套餐设置再续期')
+ const preview=date(renewedUntil(u))
+ dialog.innerHTML=`<form><h2 id="renewTitle">续期并清零 · ${esc(name)}</h2>
+ <p>到期日 <b>${date(u.Until)} → ${preview}</b>，按已保存套餐续期 <b>${u.Plan.Days} 天</b>。</p>
+ <p>本次清零已入账流量 <b>${traffic(u.Used)}</b>。尚未同步的流量会计入新周期。</p>
+ <div class="flex"><button type="button" autofocus onclick="this.closest('dialog').close()">取消</button><button type="submit" class="primary">确认续期并清零</button></div></form>`
+ dialog.querySelector('form').onsubmit=event=>{
+  event.preventDefault()
+  if(writeRun||!dialog.open)return
+  dialog.close()
+  if(hasDraft(name))return note('有未保存的套餐修改，请先保存套餐设置再续期')
+  api('renew',latest=>{
+   const current=latest.Users[name]
+   if(hasDraft(name)){note('有未保存的套餐修改，请先保存套餐设置再续期');return}
+   if(!current||current.AwaitingApproval||current.Until!==u.Until||current.Plan.Days!==u.Plan.Days||current.Used!==u.Used||date(renewedUntil(current))!==preview){
+    note('到期日、续期周期或已入账流量已更新，请重新预览')
+    return
+   }
+   return {Name:name}
+  })
+ }
+ dialog.showModal()
+}
+function toggleOff(name){
+ const u=db.Users[name]
+ if(writeRun||!u)return
+ const verb=u.Off?'恢复':'停用'
+ const draft=hasDraft(name)?'套餐有未保存修改。本次操作会使用服务端已保存的套餐，保留当前草稿。':''
+ if(!confirm(draft+'确认'+verb+' '+name+' 的订阅与节点？该操作不影响登录网页中心。'))return
+ api('edit',latest=>{
+  const current=latest.Users[name]
+  if(!current||current.Off!==u.Off){
+   note('账号状态已更新，请重新核对后操作')
+   return
+  }
+  return {Name:name,Plan:current.Plan,Off:!current.Off}
+ })
 }
 function deviceAction(button,action){
+ if(writeRun)return
  const {name,token}=button.dataset
- const msg=action==='pauseDevice'?'停用此设备并通知面板下线？该设备保留名额，已有连接可能延迟断开。':action==='resumeDevice'?'恢复此设备？已有节点凭据将重新启用。':'移除后将撤销该设备的节点凭据。持有有效个人订阅链接的人仍可重新登记。确认移除？'
+ const msg=action==='pauseDevice'?'暂停此设备？它将保留名额，已有连接可能延迟断开。':action==='resumeDevice'?'恢复此设备？已有节点凭据将重新启用。':'移除将释放设备名额并撤销该设备的节点凭据。持有有效个人订阅链接仍可重新登记。确认移除？'
  if(confirm(msg))api(action,{Name:name,Token:token})
 }
 function deviceRow(u,t,n){
- const p=u.Presence?.[t]||{}, f=u.Fetch?.[t], paused=u.Paused?.[t]
+ const p=u.Presence?.[t]||{},f=u.Fetch?.[t],paused=u.Paused?.[t]
  const attrs=`data-name="${esc(u.Name)}" data-token="${esc(t)}"`
- const kind=u.Bound?.[t]=='hwid'?'HWID':u.Bound?.[t]?.startsWith('link')?'链接识别':u.Bound?.[t]?'客户端识别':'旧链接'
- const allocation=paused?'已停用':u.Links&&t in u.Links?'已分配':'待同步或停用'
- const control=(label,action)=>`<button ${attrs} onclick="deviceAction(this,'${action}')">${label}</button>`
- return `<div class="deviceRow">
- <div class="activityLine"><b>${esc(n)}</b>${onlineBadge(p.Status||'未知')}</div>
- <small>${allocation} · ${kind} · ${u.LegacyUsage?'历史累计':'本期'} ${((u.Usage?.[t]||0)/1e6).toFixed(3)} MB</small>
- <small>最近订阅：${activityTime(f?.At)}${f?.Client?' · '+esc(f.Client):''}</small>
- <small>面板采样：${activityTime(p.Sample)}</small>
- <details><summary>查看 IP</summary><small>订阅 IP：${esc(f?.IP||'暂无记录')}</small>
- <small>活跃线路 ${p.ActiveRoutes||0} 条 · 节点来源 IP：${p.IPs?.length?p.IPs.map(esc).join('、'):p.Status==='离线'?'无在线连接':'暂无可靠数据'}${p.Partial&&p.IPs?.length?'（部分数据）':''}</small></details>
- <div class="activityLine">${paused?control('恢复设备','resumeDevice'):control('强制下线','pauseDevice')}${control('撤销设备','drop')}</div></div>`
+ const kind=u.Bound?.[t]==='hwid'?'HWID':u.Bound?.[t]?.startsWith('link')?'链接识别':u.Bound?.[t]?'客户端识别':'旧链接'
+ const allocation=paused?'已暂停':u.Links&&t in u.Links?'已分配':'待同步或停用'
+ const control=(label,action)=>`<button type="button" ${attrs} onclick="deviceAction(this,'${action}')" ${action==='drop'?'class="danger-button"':''}>${label}</button>`
+ return `<div class="device-row">
+ <div class="flex"><b>${esc(n)}</b><div class="push">${onlineBadge(p.Status||'未知')}</div></div>
+ <small class="device-meta">${allocation} · ${kind} · ${u.LegacyUsage?'历史累计':'本期'} ${traffic(u.Usage?.[t],{bytes:true})}</small>
+ <small class="device-meta">最近订阅 ${activityTime(f?.At)}${f?.Client?' · '+esc(f.Client):''}　面板采样 ${activityTime(p.Sample)}</small>
+ <div class="device-ips"><small><b>订阅 IP</b>　${esc(f?.IP||'暂无记录')}</small><small><b>节点 IP</b>　${p.IPs?.length?p.IPs.map(esc).join('、'):p.Status==='离线'?'无在线连接':'暂无可靠数据'}${p.Partial&&p.IPs?.length?'（部分数据）':''} · 活跃线路 ${p.ActiveRoutes||0} 条</small></div>
+ <div class="flex">${paused?control('恢复设备','resumeDevice'):control('暂停（保名额）','pauseDevice')}${control('移除（释名额）','drop')}</div></div>`
+}
+function refreshDevices(name){
+ if($('accountPane')?.dataset.name===name)api('state')
 }
 function devices(u){
- if(u.AwaitingApproval)return `<section><h2>${esc(u.Name)} · 待审核</h2><p>确认已参与分摊后再开通。套餐从审核通过时开始计时。</p><button class="primary" onclick="approveUser()">审核通过并开通</button></section>`
- return `<section><h2>${esc(u.Name)} · 已登记设备　${count(u)} / ${u.Plan.Max}</h2>
- ${u.Sharing?`<p class="warn">疑似共享：${esc(u.Sharing)}。请结合处理记录核对。</p>`:''}
- ${protectionPanel(u)}
- <details class="history" data-name="${esc(u.Name)}" ontoggle="readHistory(this)"><summary>近 7 天订阅访问历史</summary>
+ const name=esc(u.Name)
+ return `<div class="flex device-tools"><button type="button" data-name="${name}" onclick="refreshDevices(this.dataset.name)">刷新</button></div>
+ ${u.Sharing?`<p class="pending-bar">疑似共享：${esc(u.Sharing)}。请结合处理记录核对。</p>`:''}
+ ${count(u)?Object.entries(u.Devices).map(([t,n])=>deviceRow(u,t,n)).join(''):'<p>暂无登记</p>'}
+ <details class="history device-history" data-name="${name}" ontoggle="readHistory(this)"><summary>近 7 天订阅访问历史</summary>
  <p>同一链接短时间内的重复请求合并显示，最多 512 条。版本或 IP 变化不会单独触发提醒。</p><div class="visits"></div></details>
- ${count(u)?'':'<p>暂无登记</p>'}${Object.entries(u.Devices||{}).map(([t,n])=>deviceRow(u,t,n)).join('')}
- <div class="row"><button onclick="api('state')">更新设备与流量统计</button>${count(u)?`<button data-name="${esc(u.Name)}" onclick="clearDevices(this)">清空全部登记</button>`:''}</div></section>`
+ ${count(u)?`<div class="danger-row device-danger"><button type="button" class="danger-button" data-name="${name}" onclick="clearDevices(this)">清空登记</button></div>`:''}`
 }
 const sessionPrefs=new Map()
 function pref(k,value){
@@ -533,7 +1018,7 @@ function policyPage(users){
  <ul><li>24 小时内出现不同的 HWID。</li><li>24 小时内切换客户端或系统至少 3 次。</li><li>同一凭据的近期公网 IP 数持续至少 10 分钟达到设定值。</li></ul>
  <p>间隔从上一次异常信号算起。无需拉取订阅也会记录持续多来源提醒，单独出现不计次。仅增加设备、升级软件或切换网络不计次。无法可靠识别完全相同的共享配置。</p>
  <p>重置会更换个人链接并撤销全部旧节点凭据，所有客户端都要重新导入。面板离线时撤销会延迟。重置后转入人工复核，需恢复监测且冷却结束后才可再次自动重置。</p></section>
- <section><h2>账号处理记录</h2>${users.sort((a,b)=>(b.Protection.Events?.at(-1)?.At||0)-(a.Protection.Events?.at(-1)?.At||0)).map(u=>`<div class="row"><b>${esc(u.Name)}</b><button class="push" data-name="${esc(u.Name)}" onclick="selected=this.dataset.name;tab=0;draw()">管理账号</button></div>${protectionPanel(u)}`).join('')||'暂无用户'}</section></div>`
+ <section class="policy-records"><h2>账号处理记录</h2>${users.sort((a,b)=>(b.Protection.Events?.at(-1)?.At||0)-(a.Protection.Events?.at(-1)?.At||0)).map(u=>`<div class="row"><b>${esc(u.Name)}</b><button class="push" data-name="${esc(u.Name)}" onclick="selectUser(this.dataset.name,'security')">管理账号</button></div>${protectionPanel(u)}`).join('')||'暂无用户'}</section></div>`
 }
 function savePolicy(form){
  const p=Object.fromEntries(new FormData(form))
@@ -542,19 +1027,31 @@ function savePolicy(form){
  if(Object.keys(p).every(k=>p[k]===db.Policy[k]))return note('设置没有变化')
  if(confirm((p.Mode==='auto'?'达标后本人也需重新导入全部客户端。':'')+'保存后所有账号将重新累计，确认保存？'))api('setPolicy',{Token:db.Policy.ID,Policy:p})
 }
+function protectionStatus(u){
+ const g=u.Protection,p=db.Policy
+ return g.Exempt?'已豁免':g.Review?'待人工复核':p.Mode==='off'?'已关闭':p.Mode==='observe'?'仅观察':'自动重置'
+}
 function protectionPanel(u){
  const g=u.Protection,p=db.Policy,n=g.Hits?.length||0
- const status=g.Exempt?'已豁免':g.Review?'待人工复核':p.Mode==='off'?'已关闭':p.Mode==='observe'?'仅观察':'自动重置'
  const end=g.ResetAt+p.CooldownDays*86400
- const btn=(a,t)=>`<button data-name="${esc(u.Name)}" onclick="protectUser(this,'${a}')">${t}</button>`
- return `<div class="activityLine"><b>${status}</b><small>近 ${p.Days} 天 · ${n} / ${p.Limit} 次</small>${end>Date.now()/1000?`<small>冷却至 ${activityTime(end)}</small>`:''}</div>
- <div class="activityLine">${g.Exempt||g.Review?btn('monitor','恢复监测'):''}${g.Exempt?'':btn('exempt','豁免此账号')}${btn('secureReset','重置链接及节点凭据')}</div>
- ${g.Events?.length?`<details class="history"><summary>处理记录（${g.Events.length}）</summary>${[...g.Events].reverse().map(e=>`<div class="visit"><b>${esc(e.Action)}</b> · ${activityTime(e.At)}<br><small>${esc(e.Reason)}</small></div>`).join('')}</details>`:''}`
+ const button=(action,label)=>`<button type="button" data-name="${esc(u.Name)}" onclick="protectUser(this.dataset.name,'${action}')">${label}</button>`
+ return `<div class="flex protection-summary"><b>${protectionStatus(u)}</b><small>近 ${p.Days} 天 · ${n} / ${p.Limit} 次</small><small>${end>Date.now()/1000?'冷却至 '+activityTime(end):'无冷却限制'}</small></div>
+ <div class="flex">${g.Exempt||g.Review?button('monitor','恢复监测'):''}${g.Exempt?'':button('exempt','豁免此账号')}</div>
+ ${g.Events?.length?`<details class="history"><summary>处理记录（${g.Events.length}）</summary><div class="visits">${[...g.Events].reverse().map(e=>`<div class="visit"><b>${esc(e.Action)}</b> · ${activityTime(e.At)}<br><small>${esc(e.Reason)}</small></div>`).join('')}</div></details>`:''}`
 }
-function protectUser(btn,action){
- const u=db.Users[btn.dataset.name]
- const message={monitor:'恢复按全局规则监测，从零累计，保留冷却期。',exempt:'停止累计，清空当前计数，保留历史。',secureReset:'全部旧链接将失效，旧节点凭据随面板同步撤销，所有客户端需重新导入。套餐、用量及到期时间不变。'}
- if(confirm(u.Name+' · '+message[action]+'确认执行？'))api(action,{Name:u.Name,Token:u.DeviceRevision})
+function securityPanel(u){
+ const name=esc(u.Name)
+ return `${emailEditor(u)}<div class="security-box"><h3>共享保护</h3>${protectionPanel(u)}</div>
+ <div class="security-box danger-zone"><h3>危险操作</h3>
+ <div class="danger-row"><small>仅${u.Off?'恢复':'停用'}订阅与节点，不影响登录网页中心。</small><button type="button" class="danger-button" data-name="${name}" onclick="toggleOff(this.dataset.name)">${u.Off?'恢复':'停用'}订阅</button></div>
+ <div class="danger-row"><small>换发新个人链接、清空全部登记、撤销旧节点凭据并转人工复核。</small><button type="button" class="danger-button" data-name="${name}" onclick="protectUser(this.dataset.name,'secureReset')">重置链接及凭据</button></div>
+ <div class="danger-row"><small>永久删除账号、套餐和设备登记，所有登录与订阅链接失效。</small><button type="button" class="danger-button" data-name="${name}" onclick="deleteUser(this.dataset.name)">永久删除账号</button></div></div>`
+}
+function protectUser(name,action){
+ const u=db.Users[name]
+ if(writeRun||!u)return
+ const message={monitor:'恢复按全局规则监测，从零累计，保留冷却期。',exempt:'停止累计，清空当前计数，保留历史。',secureReset:'换发个人链接、清空全部登记并转人工复核。旧节点凭据随面板同步撤销，所有客户端需重新导入。套餐、用量及到期时间不变。'}
+ if(confirm(name+' · '+message[action]+'确认执行？'))api(action,{Name:name,Token:u.DeviceRevision})
 }
 function resetMessage(u){
  const k='superlink.reset.'+u.Profile
@@ -575,8 +1072,9 @@ function saveNotice(remove){
 }
 function clearDevices(btn){
  const u=db.Users[btn.dataset.name]
- if(confirm('确定清空 '+u.Name+' 的全部 '+count(u)+' 条登记？已停用的登记也会清除。原节点将被撤销，客户端需更新订阅。早期 /sub/ 地址将失效。个人订阅地址、套餐、到期时间及账号已用流量不变。')){
- api('clearDevices',{Name:u.Name,Token:u.DeviceRevision})
+ if(writeRun||!u||!count(u))return
+ if(confirm('确定清空 '+u.Name+' 的全部 '+count(u)+' 条登记（包括已暂停设备）？个人订阅链接保留，共享异常计数重置。旧节点凭据随面板同步撤销，客户端需更新订阅。早期 /sub/ 地址将失效，套餐、到期时间及已用流量保持不变。')){
+  api('clearDevices',{Name:u.Name,Token:u.DeviceRevision})
  }
 }
 async function readHistory(box){
@@ -609,7 +1107,7 @@ function personal(u){
 const items=[['auto','自动适配','根据客户端选择格式'],['v2rayn','v2rayN','Base64 节点列表'],['clash','Clash','Mihomo · YAML 配置']]
 return `<section><div class="flex"><h2 style="margin:0">个人订阅链接</h2>${me==='demo'?'':'<button class="push" onclick="resetSub(this)">重置订阅链接</button>'}</div><p>请在需要使用的电脑或手机上分别登录本页复制。请勿转发。更新失败时先替换为本页新地址并尝试直连更新。更换设备后仍无法更新，可重置订阅并在各端重新导入。</p>${items.map(([key,name,desc])=>{
 const id=key==='auto'?'personalURL':'url-'+key
-return `<div class="row subline"><div style="min-width:168px"><b>${name}</b><small style="display:block">${desc}</small></div><input style="flex:1;min-width:130px;margin:0" type="password" aria-label="${name}订阅链接" autocomplete="off" readonly id="${id}" value="${esc(subscriptionURL(u,key))}"><button onclick="const field=$('${id}');field.type=field.type=='text'?'password':'text';this.textContent=field.type=='text'?'隐藏':'显示'">显示</button><button class="primary" onclick="copy($('${id}').value)">复制${name}链接</button></div>`
+return `<div class="row subline"><div><b>${name}</b><small>${desc}</small></div><input type="password" aria-label="${name}订阅链接" autocomplete="off" readonly id="${id}" value="${esc(subscriptionURL(u,key))}"><button onclick="const field=$('${id}');field.type=field.type=='text'?'password':'text';this.textContent=field.type=='text'?'隐藏':'显示'">显示</button><button class="primary" onclick="copy($('${id}').value)">复制${name}链接</button></div>`
 }).join('')}</section>`}
 
 function toggleRename(){
@@ -635,12 +1133,16 @@ async function closeAccount(form){
  try{await api('closeAccount',{Name:me,Token,Password})}finally{button.disabled=false}
 }
 function user(u){
- if(u.AwaitingApproval){$('account').querySelector('#renameButton')?.remove();$('app').innerHTML=`<section><h2>账号待审核</h2><p>请联系管理员核对账号。审核通过后套餐开始计时，刷新即可获取订阅。</p><button onclick="api('state')">刷新审核状态</button></section>${closeAccountCard(u)}`;return}
+ if(u.AwaitingApproval){$('account').querySelector('#renameButton')?.remove();$('app').innerHTML=`${announcement(u)}<section><h2>账号待审核</h2><p>请联系管理员核对账号。审核通过后套餐开始计时，刷新即可获取订阅。</p><button onclick="api('state')">刷新审核状态</button></section>${closeAccountCard(u)}`;return}
  let p=u.Plan;$('app').innerHTML=`${resetMessage(u)}${announcement(u)}<section id="renameBox" hidden>
  <h2>修改用户名</h2>
  <p>当前用户名为 ${esc(u.Name)}。修改后请用新用户名和原密码登录，订阅链接和流量保持不变。</p>
  <form id="renameForm" onsubmit="event.preventDefault();api('rename',Object.fromEntries(new FormData(this)))">
  <div class="grid"><label>新用户名<input id="newName" name="Name" required pattern="[A-Za-z]{2,24}" maxlength="24" title="请使用真实名字的拼音，仅限 2–24 个英文字母" placeholder="例如 zhangsan" autocomplete="off" autocapitalize="none" spellcheck="false"><small>请使用真实名字的拼音，仅限 2–24 个英文字母。</small></label>
  <label>当前密码<input type="password" name="Password" required autocomplete="current-password" placeholder="输入当前密码确认身份"></label></div>
- <div class="flex"><button class="primary">确认修改</button><button type="button" onclick="toggleRename()">取消</button></div></form></section><article><div class="flex"><h1>我的订阅　${badge(u)}</h1><button class="push" onclick="api('state')">刷新流量</button></div><small>剩余流量</small><b>${Math.max(0,p.GB-u.Used).toFixed(1)} GB</b><div class="meter"><div style="width:${Math.min(100,u.Used/p.GB*100)}%"></div></div><small>已用 ${+u.Used.toFixed(6)} / ${p.GB} GB　·　${date(u)} 到期　·　最多允许 ${p.Max} 台设备登录　·　${u.Email?'绑定邮箱 '+esc(u.Email):'未绑定邮箱，无法自助找回密码'}</small><br><small>流量额度按后台同步执行，流量统计可能略有延迟。</small></article>${personal(u)}<div class="grid">${foldCard('myRoutes','我的线路',routes(p).map(r=>routeProtocols(p,r).map(v=>`<div class="row"><b>${esc(r)}</b><span class="push">${v}</span></div>`).join('')||`<div class="row"><b>${esc(r)}</b><span class="push warn">暂不可用</span></div>`).join(''))}${usageGuide()}</div>${closeAccountCard(u)}`}
+ <div class="flex"><button class="primary">确认修改</button><button type="button" onclick="toggleRename()">取消</button></div></form></section><article class="user-plan"><div class="flex"><h1>我的订阅</h1>${badge(u)}<button class="push" onclick="api('state')">刷新流量</button></div>
+ <div class="flex"><small>剩余流量</small><b>${traffic(Math.max(0,p.GB-u.Used))}</b><small>· 已用 ${traffic(u.Used)} / ${p.GB} GB</small></div>
+ <div class="meter"><div style="width:${percentage(u)}%"></div></div>
+ <small>${date(u.Until)} 到期 · 最多允许 ${p.Max} 台设备登录 · ${u.Email?'绑定邮箱 '+esc(u.Email):'未绑定邮箱，无法自助找回密码'}</small><br>
+ <small>流量额度按后台同步执行，流量统计可能略有延迟。</small></article>${personal(u)}<div class="grid">${foldCard('myRoutes','我的线路',routes(p).map(r=>routeProtocols(p,r).map(v=>`<div class="row"><b>${esc(r)}</b><span class="push tag">${v}</span></div>`).join('')||`<div class="row"><b>${esc(r)}</b><span class="push tag warn">暂不可用</span></div>`).join(''))}${usageGuide()}</div>${closeAccountCard(u)}`}
 api('state')</script></html>
